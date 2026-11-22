@@ -1,0 +1,21 @@
+store_id,store_name,store_format,city,province,region,opened_date
+STR-JKT-001,Nusantara Mart Grand Indonesia,Hypermarket,Jakarta Pusat,DKI Jakarta,Jabodetabek,2020-01-15
+STR-JKT-002,Nusantara Mart Kelapa Gading,Hypermarket,Jakarta Utara,DKI Jakarta,Jabodetabek,2020-03-10
+STR-JKT-003,Nusantara Express Tebet,Express,Jakarta Selatan,DKI Jakarta,Jabodetabek,2021-06-01
+STR-BKS-001,Nusantara Mart Summarecon Bekasi,Supermarket,Bekasi,Jawa Barat,Jabodetabek,2021-08-15
+STR-TGR-001,Nusantara Mart BSD City,Hypermarket,Tangerang Selatan,Banten,Jabodetabek,2020-11-20
+STR-BDG-001,Nusantara Mart Dago,Supermarket,Bandung,Jawa Barat,Jawa Barat,2020-05-12
+STR-BDG-002,Nusantara Express Buah Batu,Express,Bandung,Jawa Barat,Jawa Barat,2021-09-01
+STR-BDG-003,Nusantara Mart Festival Citylink,Hypermarket,Bandung,Jawa Barat,Jawa Barat,2022-02-14
+STR-CRB-001,Nusantara Mart Cirebon Superblock,Supermarket,Cirebon,Jawa Barat,Jawa Barat,2022-07-10
+STR-SMG-001,Nusantara Mart Simpang Lima,Supermarket,Semarang,Jawa Tengah,Jawa Tengah,2021-01-20
+STR-SLO-001,Nusantara Mart Solo Paragon,Supermarket,Surakarta,Jawa Tengah,Jawa Tengah,2021-04-18
+STR-YOG-001,Nusantara Mart Malioboro,Supermarket,Yogyakarta,DI Yogyakarta,Jawa Tengah,2020-08-10
+STR-SBY-001,Nusantara Mart Tunjungan Plaza,Hypermarket,Surabaya,Jawa Timur,Jawa Timur,2020-02-25
+STR-SBY-002,Nusantara Express Rungkut,Express,Surabaya,Jawa Timur,Jawa Timur,2021-10-05
+STR-MLG-001,Nusantara Mart Ijen Malang,Supermarket,Malang,Jawa Timur,Jawa Timur,2021-12-01
+STR-DPS-001,Nusantara Mart Sunset Road Kuta,Supermarket,Denpasar,Bali,Luar Jawa,2022-03-15
+STR-MDN-001,Nusantara Mart Sun Plaza Medan,Hypermarket,Medan,Sumatera Utara,Luar Jawa,2020-09-18
+STR-PLM-001,Nusantara Mart Palembang Icon,Supermarket,Palembang,Sumatera Selatan,Luar Jawa,2021-05-22
+STR-MKS-001,Nusantara Mart Panakkukang Makassar,Hypermarket,Makassar,Sulawesi Selatan,Luar Jawa,2021-07-30
+STR-BPN-001,Nusantara Mart Balikpapan Superblock,Supermarket,Balikpapan,Kalimantan Timur,Luar Jawa,2022-08-08

@@ -1,0 +1,5 @@
+tier_id,tier_name,min_annual_spend_idr,point_multiplier
+TIER-BRZ,Bronze Member,0,1.0
+TIER-SLV,Silver Member,3000000,1.25
+TIER-GLD,Gold Member,10000000,1.5
+TIER-PLT,Platinum Member,25000000,2.0
