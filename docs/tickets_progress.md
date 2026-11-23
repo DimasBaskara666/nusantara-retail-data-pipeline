@@ -20,15 +20,9 @@ COMPLETED AT: 2026-11-23 02:50:00
    [x] 2. Melakukan pengecekan defensif: jika database 'NusantaraRetailDW' belum ada,
           buat database tersebut (CREATE DATABASE NusantaraRetailDW).
    [x] 3. Mengalihkan context eksekusi aktif ke database 'NusantaraRetailDW' (USE ...).
-   [x] 4. Membuat 5 skema berikut jika belum ada:
-          - 'etl'               -> Control Plane & Pipeline Metadata
-          - 'bronze'            -> Raw Staging Area
-          - 'silver'            -> Cleansed & Conformed Layer
-          - 'silver_quarantine' -> Rejected / Dead-letter Records
-          - 'gold'              -> Kimball Star Schema (Dims & Facts)
-   [x] 5. Script bersifat idempotent (dapat dijalankan berulang kali tanpa melempar error).
-   [x] 6. Di baris akhir script, tuliskan query SELECT untuk memverifikasi bahwa kelima
-          skema tersebut benar-benar sudah terdaftar di sys.schemas.
+   [x] 4. Membuat 5 skema: 'etl', 'bronze', 'silver', 'silver_quarantine', 'gold'.
+   [x] 5. Script bersifat idempotent.
+   [x] 6. Query verifikasi sys.schemas menampilkan 5 skema.
 
 ========================================================================================
 TICKET: [DE-102] Provisioning Control Plane Tables (Audit Log & DQ Rules Catalog)
@@ -41,18 +35,17 @@ COMPLETED AT: 2026-11-23 05:07:00
 
 1. BUSINESS & TECHNICAL CONTEXT:
    Untuk membedakan pipeline kita dari proyek tutorial biasa, seluruh proses batch ETL
-   wajib memiliki sistem audit logging (mencatat runtime, row count, status, error message)
-   serta katalog aturan validasi data (Data Quality Rules Catalog).
+   wajib memiliki sistem audit logging serta katalog aturan validasi data.
 
 2. TARGET ARTIFACT:
    sql/01_etl_control/01_create_etl_control_tables.sql
 
 3. ACCEPTANCE CRITERIA:
    [x] 1. Script memastikan context eksekusi aktif di database 'NusantaraRetailDW'.
-   [x] 2. Membuat tabel audit `etl.pipeline_run` jika belum ada.
-   [x] 3. Membuat tabel katalog aturan `etl.dq_rules_catalog` jika belum ada.
-   [x] 4. Melakukan seeding 5 aturan data quality standar secara defensif via WHERE NOT EXISTS.
-   [x] 5. Menyertakan query SELECT verifikasi data dan tabel di akhir script.
+   [x] 2. Membuat tabel audit `etl.pipeline_run`.
+   [x] 3. Membuat tabel katalog aturan `etl.dq_rules_catalog`.
+   [x] 4. Seeding 5 aturan data quality standar via WHERE NOT EXISTS.
+   [x] 5. Query verifikasi tabel dan katalog.
 
 ========================================================================================
 TICKET: [DE-103] Building Centralized Audit Logging Stored Procedure
@@ -64,66 +57,83 @@ COMPLETED AT: 2026-11-23 18:50:00
 ========================================================================================
 
 1. BUSINESS & TECHNICAL CONTEXT:
-   Agar setiap Stored Procedure di layer Bronze, Silver, dan Gold tidak perlu menulis query
-   INSERT/UPDATE manual ke tabel audit, kita membuat satu Stored Procedure terpusat
-   bernama `etl.sp_log_pipeline_run`.
-   Procedure ini akan dipanggil di awal proses untuk mencatat status 'RUNNING' (dan mengembalikan
-   run_id baru), lalu dipanggil kembali di akhir proses untuk memperbarui status ('SUCCESS' / 'FAILED'),
-   durasi waktu selesai (end_time), metrik jumlah baris, serta pesan error jika ada.
+   Membangun Stored Procedure terpusat `etl.sp_log_pipeline_run` untuk mencatat awal (START)
+   dan akhir (END) eksekusi setiap step ETL ke dalam tabel audit.
 
 2. TARGET ARTIFACT:
    sql/01_etl_control/02_sp_log_pipeline_run.sql
 
 3. ACCEPTANCE CRITERIA:
-   [x] 1. Script memastikan context eksekusi aktif di database 'NusantaraRetailDW'.
-   [x] 2. Menggunakan sintaks modern `CREATE OR ALTER PROCEDURE etl.sp_log_pipeline_run`.
-   [x] 3. Mendefinisikan parameter fleksibel (@action, @batch_id, @layer_name, @pipeline_step,
-          @run_id OUTPUT, @status, @rows_read, @rows_written, @rows_quarantined, @error_message).
-   [x] 4. Logika ketika @action = 'START' (INSERT data dan ambil SCOPE_IDENTITY() ke @run_id).
-   [x] 5. Logika ketika @action = 'END' (UPDATE status, end_time, row counts berdasarkan run_id).
-   [x] 6. Blok testing terverifikasi sukses (mencatat siklus RUNNING hingga SUCCESS).
+   [x] 1. Context aktif di 'NusantaraRetailDW'.
+   [x] 2. Menggunakan `CREATE OR ALTER PROCEDURE etl.sp_log_pipeline_run`.
+   [x] 3. Parameter fleksibel (@action, @batch_id, @layer_name, @pipeline_step, @run_id OUTPUT, etc.).
+   [x] 4. Logika @action = 'START' (INSERT & tangkap SCOPE_IDENTITY() ke @run_id).
+   [x] 5. Logika @action = 'END' (UPDATE status, end_time, rows metrics berdasarkan @run_id).
+   [x] 6. Blok testing terverifikasi sukses.
 
 ========================================================================================
 TICKET: [DE-201] Designing Bronze Staging Layer DDL
-STATUS: [IN PROGRESS]
+STATUS: [COMPLETED]
 PRIORITY: High
 ASSIGNED TO: Dimas Bratakusumah
 TARGET SCRIPT: sql/02_bronze/01_create_bronze_tables.sql
+COMPLETED AT: 2026-11-23 20:35:00
 ========================================================================================
 
 1. BUSINESS & TECHNICAL CONTEXT:
-   Bronze Layer adalah gerbang pendaratan data mentah pertama kali dari sistem sumber
-   (POS toko dan CRM keanggotaan).
-   Prinsip utama Bronze Layer di industri:
-   - "Ingest as-is": struktur kolom meniru persis file CSV sumber tanpa transformasi bisnis.
-   - "Fault-tolerant": seluruh kolom data mentah menggunakan tipe teks fleksibel (NVARCHAR)
-     agar proses bulk loading tidak pernah gagal/crash akibat salah tipe data di file CSV.
-   - "Auditability": setiap tabel Bronze ditambahkan 3 kolom metadata:
-     * _ingested_at (DATETIME2) -> Waktu data di-load ke SQL Server
-     * _source_file (NVARCHAR(100)) -> Nama file CSV asal
-     * _batch_id (VARCHAR(50)) -> ID batch eksekusi
+   Membuat 7 tabel penampung data mentah di skema `bronze` dengan tipe data fleksibel
+   (NVARCHAR) dan 3 kolom audit metadata (_ingested_at, _source_file, _batch_id).
 
 2. TARGET ARTIFACT:
-   Buat file baru di path:
-   nusantara-retail-data-pipeline/sql/02_bronze/01_create_bronze_tables.sql
+   sql/02_bronze/01_create_bronze_tables.sql
 
 3. ACCEPTANCE CRITERIA:
-   [ ] 1. Script memastikan context eksekusi aktif di database 'NusantaraRetailDW'.
-   [ ] 2. Membuat 7 tabel staging di skema `bronze` secara defensif (DROP IF EXISTS atau IF OBJECT_ID IS NULL):
-          A. POS System Tables:
-             - `bronze.pos_stores`: store_id, store_name, store_format, city, province, region, opened_date
-             - `bronze.pos_transactions`: transaction_id, store_id, customer_id, transaction_date, payment_method
-             - `bronze.pos_transaction_items`: item_id, transaction_id, product_sku, quantity, unit_price, discount_pct
-          B. CRM System Tables:
-             - `bronze.crm_products`: product_sku, product_name, category_name, subcategory_name, unit_cost, unit_price
-             - `bronze.crm_loyalty_tiers`: tier_id, tier_name, min_annual_spend_idr, point_multiplier
-             - `bronze.crm_customers`: customer_id, nik, full_name, gender, birth_date, phone_number, email, registration_date
-             - `bronze.crm_customer_addresses`: address_id, customer_id, address_street, city, province, postal_code, effective_date
-   [ ] 3. Seluruh kolom data di atas menggunakan tipe `NVARCHAR(255)` atau `NVARCHAR(100)` (kecuali teks panjang seperti alamat: `NVARCHAR(500)`).
-   [ ] 4. Setiap tabel WAJIB memiliki 3 kolom audit metadata di akhir tabel:
-          - `_ingested_at DATETIME2(3) NOT NULL DEFAULT SYSDATETIME()`
-          - `_source_file NVARCHAR(100) NULL`
-          - `_batch_id VARCHAR(50) NULL`
-   [ ] 5. Di akhir script, sertakan query SELECT dari `sys.tables` untuk memverifikasi
-          bahwa ketujuh tabel di skema `bronze` telah berhasil terdaftar.
+   [x] 1. Context aktif di 'NusantaraRetailDW'.
+   [x] 2. Membuat 7 tabel staging: pos_stores, pos_transactions, pos_transaction_items,
+          crm_products, crm_loyalty_tiers, crm_customers, crm_customer_addresses.
+   [x] 3. Tipe kolom NVARCHAR fleksibel untuk toleransi format data mentah.
+   [x] 4. Setiap tabel memiliki kolom _ingested_at, _source_file, _batch_id.
+   [x] 5. Query verifikasi sys.tables menampilkan 7 tabel di skema bronze.
+
+========================================================================================
+TICKET: [DE-202] Building Automated Bronze Bulk Ingestion Stored Procedure
+STATUS: [COMPLETED]
+PRIORITY: High
+ASSIGNED TO: Dimas Bratakusumah
+TARGET SCRIPT: sql/02_bronze/02_sp_load_bronze_batch.sql
+COMPLETED AT: 2026-11-23 23:45:00
+========================================================================================
+
+1. BUSINESS & TECHNICAL CONTEXT:
+   Di level enterprise, proses bulk loading 7 file CSV ke tabel Bronze tidak dijalankan
+   manual satu per satu, melainkan diotomasi oleh sebuah Stored Procedure terpadu.
+   
+   Tantangan Teknis:
+   File CSV sumber hanya berisi kolom bisnis (tanpa kolom audit `_ingested_at`, `_source_file`, `_batch_id`).
+   Jika langsung di-BULK INSERT ke tabel Bronze, SQL Server akan error karena jumlah kolom
+   di file CSV tidak sama dengan jumlah kolom di tabel.
+   
+   Solusi Data Engineering (Materi #9 - Updatable Views):
+   Kita membuat 7 Ingestion Views di skema `bronze` yang hanya memilih kolom-kolom bisnis.
+   BULK INSERT diarahkan ke View tersebut, sehingga kolom audit terisi otomatis (default constraint),
+   lalu kita update `_source_file` dan `_batch_id`.
+   Setiap tabel yang di-load wajib dicatat siklus START dan END-nya menggunakan `etl.sp_log_pipeline_run`!
+
+2. TARGET ARTIFACT:
+   sql/02_bronze/02_sp_load_bronze_batch.sql
+
+3. ACCEPTANCE CRITERIA:
+   [x] 1. Context aktif di 'NusantaraRetailDW'.
+   [x] 2. Membuat 7 Ingestion Views (CREATE OR ALTER VIEW) di skema `bronze`.
+   [x] 3. Membuat Stored Procedure `CREATE OR ALTER PROCEDURE bronze.sp_load_bronze_batch`.
+   [x] 4. TRUNCATE dan BULK INSERT 7 file CSV dibungkus TRY...CATCH dan audit logging.
+   [x] 5. Eksekusi procedure dan verifikasi row count:
+          - pos_stores: 20 baris
+          - pos_transactions: 8.160 baris
+          - pos_transaction_items: 19.473 baris
+          - crm_products: 35 baris
+          - crm_loyalty_tiers: 4 baris
+          - crm_customers: 1.500 baris
+          - crm_customer_addresses: 1.713 baris
+   [x] 6. Verifikasi 7 riwayat SUCCESS di `etl.pipeline_run`.
 ========================================================================================
