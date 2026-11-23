@@ -137,3 +137,78 @@ COMPLETED AT: 2026-11-23 23:45:00
           - crm_customer_addresses: 1.713 baris
    [x] 6. Verifikasi 7 riwayat SUCCESS di `etl.pipeline_run`.
 ========================================================================================
+
+========================================================================================
+TICKET: [DE-301] Designing Silver Conformed & Quarantine Tables DDL
+STATUS: [COMPLETED]
+PRIORITY: High
+ASSIGNED TO: Dimas Bratakusumah
+TARGET SCRIPT: sql/03_silver/01_create_silver_tables.sql
+COMPLETED AT: 2026-11-24 02:31:00
+========================================================================================
+
+1. BUSINESS & TECHNICAL CONTEXT:
+   Silver Layer adalah lapisan data conformed (bersih, bertipe data tepat, dan terdeduplikasi).
+   Di arsitektur kita, data yang lolos validasi akan disimpan di skema `silver`.
+   Data yang cacat/gagal aturan kualitas data TIDAK DIBUANG, melainkan dialirkan ke skema
+   `silver_quarantine` lengkap dengan metadata alasan penolakan dan kode error.
+
+2. TARGET ARTIFACT:
+   sql/03_silver/01_create_silver_tables.sql
+
+3. ACCEPTANCE CRITERIA:
+   [x] 1. Context aktif di 'NusantaraRetailDW'.
+   [x] 2. Membuat 7 tabel conformed di skema `silver` secara defensif dengan Primary Keys.
+   [x] 3. Membuat 3 tabel karantina di skema `silver_quarantine` lengkap dengan 5 kolom audit error.
+   [x] 4. Query verifikasi sys.tables menampilkan 7 tabel silver dan 3 tabel silver_quarantine.
+
+========================================================================================
+TICKET: [DE-302] Transforming Silver Master Data (Stores, Products, Tiers, Addresses)
+STATUS: [IN PROGRESS]
+PRIORITY: High
+ASSIGNED TO: Dimas Bratakusumah
+TARGET SCRIPT: sql/03_silver/02_sp_transform_silver_master.sql
+========================================================================================
+
+1. BUSINESS & TECHNICAL CONTEXT:
+   Sebelum memproses transaksi dan data pelanggan yang memiliki anomali rumit,
+   kita membangun Stored Procedure untuk membersihkan dan menstandarisasi 4 tabel master data:
+   - Gerai Toko (`pos_stores`)
+   - Katalog Produk (`crm_products`)
+   - Level Loyalitas (`crm_loyalty_tiers`)
+   - Riwayat Alamat Pelanggan (`crm_customer_addresses`)
+   
+   Transformasi yang Diterapkan:
+   - Data Type Casting: string ke `DATE`, `DECIMAL(18,2)`, dan `DECIMAL(5,2)`.
+   - String Cleaning: `TRIM()` spasi berlebih pada nama toko, kota, provinsi, dan alamat.
+   - Deduplikasi alamat menggunakan CTE dan `ROW_NUMBER()`.
+   - Audit logging terpusat menggunakan `etl.sp_log_pipeline_run` di setiap tabel.
+
+2. TARGET ARTIFACT:
+   Buat file baru di path:
+   nusantara-retail-data-pipeline/sql/03_silver/02_sp_transform_silver_master.sql
+
+3. ACCEPTANCE CRITERIA:
+   [ ] 1. Context aktif di 'NusantaraRetailDW'.
+   [ ] 2. Membuat Stored Procedure `CREATE OR ALTER PROCEDURE silver.sp_transform_silver_master`:
+          - Parameter `@batch_id VARCHAR(50) = NULL` (jika NULL, generate otomatis).
+   [ ] 3. Logika pembersihan dan pemuatan 4 tabel master (masing-masing dibungkus TRY...CATCH & audit logging):
+          A. `bronze.pos_stores` -> `silver.pos_stores`:
+             - TRIM teks, CAST opened_date AS DATE.
+             - Target: 20 baris.
+          B. `bronze.crm_products` -> `silver.crm_products`:
+             - TRIM teks, CAST unit_cost dan unit_price AS DECIMAL(18,2).
+             - Target: 35 baris.
+          C. `bronze.crm_loyalty_tiers` -> `silver.crm_loyalty_tiers`:
+             - TRIM teks, CAST min_annual_spend_idr AS DECIMAL(18,2), point_multiplier AS DECIMAL(5,2).
+             - Target: 4 baris.
+          D. `bronze.crm_customer_addresses` -> `silver.crm_customer_addresses`:
+             - TRIM teks, CAST effective_date AS DATE.
+             - Deduplikasi via CTE `ROW_NUMBER() OVER (PARTITION BY address_id ORDER BY _ingested_at DESC) = 1`.
+             - Target: 1.713 baris.
+   [ ] 4. Eksekusi procedure dan verifikasi row count di keempat tabel Silver master:
+          - silver.pos_stores: 20
+          - silver.crm_products: 35
+          - silver.crm_loyalty_tiers: 4
+          - silver.crm_customer_addresses: 1.713
+          Serta verifikasi 4 riwayat SUCCESS baru di `etl.pipeline_run`.
