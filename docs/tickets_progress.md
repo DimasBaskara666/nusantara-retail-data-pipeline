@@ -164,10 +164,11 @@ COMPLETED AT: 2026-11-24 02:31:00
 
 ========================================================================================
 TICKET: [DE-302] Transforming Silver Master Data (Stores, Products, Tiers, Addresses)
-STATUS: [IN PROGRESS]
+STATUS: [COMPLETED]
 PRIORITY: High
 ASSIGNED TO: Dimas Bratakusumah
 TARGET SCRIPT: sql/03_silver/02_sp_transform_silver_master.sql
+COMPLETED AT: 2026-11-24 18:00:00
 ========================================================================================
 
 1. BUSINESS & TECHNICAL CONTEXT:
@@ -177,38 +178,71 @@ TARGET SCRIPT: sql/03_silver/02_sp_transform_silver_master.sql
    - Katalog Produk (`crm_products`)
    - Level Loyalitas (`crm_loyalty_tiers`)
    - Riwayat Alamat Pelanggan (`crm_customer_addresses`)
-   
-   Transformasi yang Diterapkan:
-   - Data Type Casting: string ke `DATE`, `DECIMAL(18,2)`, dan `DECIMAL(5,2)`.
-   - String Cleaning: `TRIM()` spasi berlebih pada nama toko, kota, provinsi, dan alamat.
-   - Deduplikasi alamat menggunakan CTE dan `ROW_NUMBER()`.
-   - Audit logging terpusat menggunakan `etl.sp_log_pipeline_run` di setiap tabel.
 
 2. TARGET ARTIFACT:
-   Buat file baru di path:
-   nusantara-retail-data-pipeline/sql/03_silver/02_sp_transform_silver_master.sql
+   sql/03_silver/02_sp_transform_silver_master.sql
 
 3. ACCEPTANCE CRITERIA:
-   [ ] 1. Context aktif di 'NusantaraRetailDW'.
-   [ ] 2. Membuat Stored Procedure `CREATE OR ALTER PROCEDURE silver.sp_transform_silver_master`:
-          - Parameter `@batch_id VARCHAR(50) = NULL` (jika NULL, generate otomatis).
-   [ ] 3. Logika pembersihan dan pemuatan 4 tabel master (masing-masing dibungkus TRY...CATCH & audit logging):
-          A. `bronze.pos_stores` -> `silver.pos_stores`:
-             - TRIM teks, CAST opened_date AS DATE.
-             - Target: 20 baris.
-          B. `bronze.crm_products` -> `silver.crm_products`:
-             - TRIM teks, CAST unit_cost dan unit_price AS DECIMAL(18,2).
-             - Target: 35 baris.
-          C. `bronze.crm_loyalty_tiers` -> `silver.crm_loyalty_tiers`:
-             - TRIM teks, CAST min_annual_spend_idr AS DECIMAL(18,2), point_multiplier AS DECIMAL(5,2).
-             - Target: 4 baris.
-          D. `bronze.crm_customer_addresses` -> `silver.crm_customer_addresses`:
-             - TRIM teks, CAST effective_date AS DATE.
-             - Deduplikasi via CTE `ROW_NUMBER() OVER (PARTITION BY address_id ORDER BY _ingested_at DESC) = 1`.
-             - Target: 1.713 baris.
-   [ ] 4. Eksekusi procedure dan verifikasi row count di keempat tabel Silver master:
+   [x] 1. Context aktif di 'NusantaraRetailDW'.
+   [x] 2. Membuat Stored Procedure `silver.sp_transform_silver_master`.
+   [x] 3. Logika pembersihan 4 tabel master dibungkus TRY...CATCH & audit logging.
+   [x] 4. Eksekusi procedure dan verifikasi row count:
           - silver.pos_stores: 20
           - silver.crm_products: 35
           - silver.crm_loyalty_tiers: 4
-          - silver.crm_customer_addresses: 1.713
-          Serta verifikasi 4 riwayat SUCCESS baru di `etl.pipeline_run`.
+          - silver.crm_customer_addresses: 1.713 (terdeduplikasi via CTE)
+   [x] 5. Verifikasi 4 log SUCCESS tercatat di `etl.pipeline_run`.
+
+========================================================================================
+TICKET: [DE-303] Transforming & Quarantining Dirty Data (Customers, Transactions, Items)
+STATUS: [IN PROGRESS]
+PRIORITY: Blocker / Critical
+ASSIGNED TO: Dimas Bratakusumah
+TARGET SCRIPT: sql/03_silver/03_sp_transform_silver_transactions_and_customers.sql
+========================================================================================
+
+1. BUSINESS & TECHNICAL CONTEXT:
+   Ini adalah inti dari Data Quality & Governance di Silver Layer.
+   Kita memproses 3 entitas yang memiliki anomali sengaja diinjeksi:
+   - Pelanggan (`crm_customers`): NIK cacat, nomor HP kotor, tanggal lahir masa depan.
+   - Transaksi Kasir (`pos_transactions`): 160 transaksi kembar, format tanggal rusak.
+   - Baris Transaksi (`pos_transaction_items`): kuantitas minus/nol, harga nol, dan orphan SKU.
+   
+   Prinsip Dual-Stream Processing:
+   - Baris yang VALID dimasukkan ke tabel `silver.<tabel>`.
+   - Baris yang CACAT diarahkan ke tabel `silver_quarantine.<tabel>` lengkap dengan
+     `reject_reason` dan `error_code`.
+   - Metrics rows_written dan rows_quarantined wajib dilaporkan ke `etl.sp_log_pipeline_run`.
+
+2. TARGET ARTIFACT:
+   Buat file baru di path:
+   nusantara-retail-data-pipeline/sql/03_silver/03_sp_transform_silver_transactions_and_customers.sql
+
+3. ACCEPTANCE CRITERIA:
+   [ ] 1. Context aktif di 'NusantaraRetailDW'.
+   [ ] 2. Membuat Stored Procedure `CREATE OR ALTER PROCEDURE silver.sp_transform_silver_transactions_and_customers`:
+          - Parameter `@batch_id VARCHAR(50) = NULL`
+   [ ] 3. Logika Pemrosesan Pelanggan (`crm_customers`):
+          A. Karantina (silver_quarantine.crm_customers):
+             - NIK yang panjangnya != 16 atau mengandung karakter selain angka -> 'ERR_NIK_INVALID'
+             - birth_date yang tidak bisa di-parse atau di masa depan (> CURRENT_DATE) -> 'ERR_BIRTH_DATE_INVALID'
+          B. Clean (silver.crm_customers):
+             - NIK valid 16 digit, gender 'L'/'P', birth_date valid, registration_date valid.
+             - Normalisasi nomor HP (format standar '+62...').
+   [ ] 4. Logika Pemrosesan Transaksi (`pos_transactions`):
+          A. Karantina (silver_quarantine.pos_transactions):
+             - transaction_date yang tidak bisa di-parse (e.g. 'INVALID_DATE_SYNC') -> 'ERR_INVALID_DATE_FORMAT'
+          B. Clean (silver.pos_transactions):
+             - Tanggal berhasil di-parse ke DATETIME2(0).
+             - Deduplikasi via CTE: ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY _ingested_at DESC) = 1.
+   [ ] 5. Logika Pemrosesan Item Transaksi (`pos_transaction_items`):
+          A. Karantina (silver_quarantine.pos_transaction_items):
+             - quantity <= 0 -> 'ERR_QTY_NON_POSITIVE'
+             - unit_price <= 0 -> 'ERR_PRICE_ZERO_OR_NEGATIVE'
+             - product_sku tidak terdaftar di `silver.crm_products` -> 'ERR_ORPHAN_SKU'
+          B. Clean (silver.pos_transaction_items):
+             - quantity > 0, unit_price > 0, product_sku terdaftar di master produk.
+   [ ] 6. Di setiap proses, laporkan jumlah rows_written dan rows_quarantined ke `etl.sp_log_pipeline_run`.
+   [ ] 7. Eksekusi procedure dan verifikasi bahwa data terdistribusi dengan benar antara
+          tabel clean (Silver) dan tabel karantina (Silver Quarantine).
+========================================================================================
