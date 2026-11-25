@@ -221,61 +221,72 @@ COMPLETED AT: 2026-11-25 14:25:00
 
 ========================================================================================
 TICKET: [DE-401] Designing Gold Layer Kimball Star Schema DDL & Indexing
-STATUS: [IN PROGRESS]
+STATUS: [COMPLETED]
 PRIORITY: High
 ASSIGNED TO: Dimas Bratakusumah
 TARGET SCRIPT: sql/04_gold/01_create_gold_tables.sql
+COMPLETED AT: 2026-11-25 22:45:00
 ========================================================================================
 
 1. BUSINESS & TECHNICAL CONTEXT:
    Kita memasuki Sprint 4: Gold Layer (Business Mart / Analytical Layer).
-   Di layer ini, data bersih dari Silver disusun ulang ke dalam pemodelan dimensional
-   Ralph Kimball (Star Schema) yang terdiri dari 4 tabel Dimensi dan 1 tabel Fakta:
-   - `gold.dim_date`     : Kalender analitik lengkap beserta penanda akhir pekan & hari libur nasional.
-   - `gold.dim_store`    : Master gerai beserta pengelompokan region.
-   - `gold.dim_product`  : Katalog produk beserta hitungan persentase margin laba.
-   - `gold.dim_customer` : Dimensi pelanggan dengan pola SCD Type 2 (Surrogate Key + valid_from/valid_to/is_current)
-                           serta mendukung Unknown Member (-1) untuk pembeli non-member.
-   - `gold.fact_pos_sales` : Tabel fakta penjualan pada granularity baris item struk kasir,
-                             dilengkapi Foreign Keys dan Non-Clustered Indexes untuk performa query analitik.
+   Menyusun ulang data bersih Silver ke dalam pemodelan dimensional Ralph Kimball
+   (Star Schema) yang terdiri dari 4 tabel Dimensi dan 1 tabel Fakta dilengkapi Indexing.
+
+2. TARGET ARTIFACT:
+   sql/04_gold/01_create_gold_tables.sql
+
+3. ACCEPTANCE CRITERIA:
+   [x] 1. Context aktif di database 'NusantaraRetailDW'.
+   [x] 2. Membuat 4 tabel Dimensi di skema `gold` (dim_date, dim_store, dim_product, dim_customer SCD2).
+   [x] 3. Membuat 1 tabel Fakta `gold.fact_pos_sales` dengan 4 Foreign Keys & 7 measures.
+   [x] 4. Membuat 5 Non-Clustered Indexes untuk performa JOIN dan SCD2 lookup.
+   [x] 5. Verifikasi `sys.tables` (5 tabel) dan `sys.indexes` (5 Clustered PK + 5 Non-Clustered).
+
+========================================================================================
+TICKET: [DE-402] Loading Gold Dimensions (Date Calendar, Store, Product & SCD Type 2 Customer)
+STATUS: [IN PROGRESS]
+PRIORITY: Blocker / Critical
+ASSIGNED TO: Dimas Bratakusumah
+TARGET SCRIPT: sql/04_gold/02_sp_load_gold_dimensions.sql
+========================================================================================
+
+1. BUSINESS & TECHNICAL CONTEXT:
+   Setelah struktur Star Schema Gold terbentuk, kita membangun Stored Procedure untuk
+   mengisi 4 tabel Dimensi (`gold.dim_date`, `gold.dim_store`, `gold.dim_product`, dan `gold.dim_customer`).
+   Di tiket ini kita mempraktikkan dua teknik senior Data Engineering:
+   - **Recursive CTE** (Materi #9) untuk men-generate tabel kalender `dim_date` tahun 2025-2026.
+   - **SCD Type 2 (Slowly Changing Dimension)** untuk `dim_customer`:
+     * Memasukkan member khusus `customer_sk = -1` ('Unknown / Walk-In Customer') agar pembeli
+       non-member di kasir tetap memiliki Foreign Key yang valid.
+     * Membangun histori riwayat alamat pelanggan dari `silver.crm_customer_addresses`
+       menggunakan Window Function `LEAD()` untuk menentukan `valid_to` dan `is_current`!
 
 2. TARGET ARTIFACT:
    Buat file baru di path:
-   nusantara-retail-data-pipeline/sql/04_gold/01_create_gold_tables.sql
+   nusantara-retail-data-pipeline/sql/04_gold/02_sp_load_gold_dimensions.sql
 
 3. ACCEPTANCE CRITERIA:
    [ ] 1. Context aktif di database 'NusantaraRetailDW'.
-   [ ] 2. Membuat 4 tabel Dimensi di skema `gold` secara defensif (IF OBJECT_ID IS NULL):
-          A. `gold.dim_date`:
-             - date_key (INT PK, format YYYYMMDD), full_date (DATE NOT NULL), year (INT),
-               quarter (TINYINT), month (TINYINT), month_name (VARCHAR(20)), day_of_month (TINYINT),
-               day_of_week (TINYINT), day_name (VARCHAR(20)), is_weekend (BIT), is_holiday (BIT DEFAULT 0)
-          B. `gold.dim_store`:
-             - store_sk (INT IDENTITY(1,1) PK), store_id (VARCHAR(20) NOT NULL),
-               store_name (NVARCHAR(100)), store_format (VARCHAR(20)), city (NVARCHAR(50)),
-               province (NVARCHAR(50)), region_group (VARCHAR(30)), opened_date (DATE)
-          C. `gold.dim_product`:
-             - product_sk (INT IDENTITY(1,1) PK), product_sku (VARCHAR(30) NOT NULL),
-               product_name (NVARCHAR(100)), category_name (NVARCHAR(50)), subcategory_name (NVARCHAR(50)),
-               unit_cost (DECIMAL(18,2)), unit_price (DECIMAL(18,2)), margin_pct (DECIMAL(5,2)),
-               is_active (BIT DEFAULT 1)
-          D. `gold.dim_customer` (SCD Type 2):
-             - customer_sk (INT IDENTITY(1,1) PK), customer_id (VARCHAR(30) NOT NULL),
-               nik (CHAR(16)), full_name (NVARCHAR(100)), gender (CHAR(1)), birth_date (DATE NULL),
-               phone_number (VARCHAR(20)), email (NVARCHAR(100)), city (NVARCHAR(50)),
-               province (NVARCHAR(50)), loyalty_tier (VARCHAR(30) DEFAULT 'Bronze Member'),
-               valid_from (DATE NOT NULL), valid_to (DATE NOT NULL), is_current (BIT DEFAULT 1)
-   [ ] 3. Membuat 1 tabel Fakta `gold.fact_pos_sales`:
-          - sales_item_sk (BIGINT IDENTITY(1,1) PK)
-          - Foreign Keys: date_key (FK dim_date), customer_sk (FK dim_customer),
-            product_sk (FK dim_product), store_sk (FK dim_store)
-          - Degenerate Dimensions: transaction_id (VARCHAR(50)), payment_method (NVARCHAR(50))
-          - Business Measures: quantity (INT), unit_price (DECIMAL(18,2)),
-            discount_amount (DECIMAL(18,2)), gross_sales_amount (DECIMAL(18,2)),
-            net_sales_amount (DECIMAL(18,2)), cogs_amount (DECIMAL(18,2)), gross_profit (DECIMAL(18,2))
-   [ ] 4. Membuat Non-Clustered Indexes pada kolom Foreign Key di `gold.fact_pos_sales`
-          (`IX_fact_pos_sales_date_key`, `IX_fact_pos_sales_customer_sk`, `IX_fact_pos_sales_product_sk`, `IX_fact_pos_sales_store_sk`)
-          dan pada kolom business key + `is_current` di `gold.dim_customer` (`IX_dim_customer_lookup`).
-   [ ] 5. Di akhir script, query `sys.tables` dan `sys.indexes` untuk memverifikasi kelima tabel
-          Gold beserta index-nya sudah terbentuk dengan benar.
+   [ ] 2. Membuat Stored Procedure `CREATE OR ALTER PROCEDURE gold.sp_load_gold_dimensions`:
+          - Parameter `@batch_id VARCHAR(50) = NULL`
+          - Setiap langkah tabel dibungkus `TRY...CATCH` dan dicatat ke `etl.sp_log_pipeline_run` (layer_name = 'GOLD').
+   [ ] 3. Mengisi `gold.dim_date` (2025-01-01 s.d. 2026-12-31 = 730 baris) secara idempotent (hanya insert tanggal yang belum ada):
+          - Menggunakan **Recursive CTE** dengan opsi `OPTION (MAXRECURSION 1000)`.
+          - `date_key`: integer format `YYYYMMDD` (contoh: `20261125`).
+          - `is_weekend`: `1` jika Sabtu/Minggu, selain itu `0`.
+          - `is_holiday`: `1` untuk hari libur nasional tetap (Tahun Baru 1 Jan, Kemerdekaan 17 Agu, Natal 25 Des, dll.).
+   [ ] 4. Mengisi `gold.dim_store` dari `silver.pos_stores` secara idempotent (gunakan `MERGE` atau insert baru jika `store_id` belum ada):
+          - Target: 20 gerai.
+   [ ] 5. Mengisi `gold.dim_product` dari `silver.crm_products` secara idempotent:
+          - Hitung `margin_pct = CAST(((unit_price - unit_cost) / NULLIF(unit_price, 0)) * 100 AS DECIMAL(5,2))`.
+          - Target: 35 produk.
+   [ ] 6. Mengisi `gold.dim_customer` dengan **Unknown Member (-1)** dan **SCD Type 2**:
+          - Pastikan baris `customer_sk = -1` (`customer_id = 'UNKNOWN'`) dimasukkan via `SET IDENTITY_INSERT gold.dim_customer ON` jika belum ada.
+          - Gabungkan `silver.crm_customers` (1.417 pelanggan bersih) dengan `silver.crm_customer_addresses` (riwayat alamat).
+          - Gunakan `LEAD(effective_date) OVER (PARTITION BY customer_id ORDER BY effective_date ASC)` untuk menghitung kolom `valid_to`:
+            * Jika ada alamat berikutnya: `valid_to = DATEADD(DAY, -1, next_effective_date)` dan `is_current = 0`.
+            * Jika tidak ada alamat berikutnya: `valid_to = '9999-12-31'` dan `is_current = 1`.
+   [ ] 7. Eksekusi `EXEC gold.sp_load_gold_dimensions;` dan verifikasi jumlah baris keempat tabel dimensi,
+          termasuk memverifikasi pelanggan yang memiliki lebih dari 1 versi SCD Type 2 (`is_current = 0` dan `is_current = 1`).
 ========================================================================================
