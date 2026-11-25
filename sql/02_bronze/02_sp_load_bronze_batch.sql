@@ -119,8 +119,8 @@ BEGIN
             BULK INSERT bronze.v_pos_stores
             FROM ''' + @file_path + N'''
             WITH (
+                FORMAT          = ''CSV'',
                 FIRSTROW        = 2,
-                FIELDTERMINATOR = '','',
                 ROWTERMINATOR   = ''0x0a'',
                 TABLOCK
             );';
@@ -167,8 +167,8 @@ BEGIN
             BULK INSERT bronze.v_pos_transactions
             FROM ''' + @file_path + N'''
             WITH (
+                FORMAT          = ''CSV'',
                 FIRSTROW        = 2,
-                FIELDTERMINATOR = '','',
                 ROWTERMINATOR   = ''0x0a'',
                 TABLOCK
             );';
@@ -215,8 +215,8 @@ BEGIN
             BULK INSERT bronze.v_pos_transaction_items
             FROM ''' + @file_path + N'''
             WITH (
+                FORMAT          = ''CSV'',
                 FIRSTROW        = 2,
-                FIELDTERMINATOR = '','',
                 ROWTERMINATOR   = ''0x0a'',
                 TABLOCK
             );';
@@ -263,8 +263,8 @@ BEGIN
             BULK INSERT bronze.v_crm_products
             FROM ''' + @file_path + N'''
             WITH (
+                FORMAT          = ''CSV'',
                 FIRSTROW        = 2,
-                FIELDTERMINATOR = '','',
                 ROWTERMINATOR   = ''0x0a'',
                 TABLOCK
             );';
@@ -311,8 +311,8 @@ BEGIN
             BULK INSERT bronze.v_crm_loyalty_tiers
             FROM ''' + @file_path + N'''
             WITH (
+                FORMAT          = ''CSV'',
                 FIRSTROW        = 2,
-                FIELDTERMINATOR = '','',
                 ROWTERMINATOR   = ''0x0a'',
                 TABLOCK
             );';
@@ -359,8 +359,8 @@ BEGIN
             BULK INSERT bronze.v_crm_customers
             FROM ''' + @file_path + N'''
             WITH (
+                FORMAT          = ''CSV'',
                 FIRSTROW        = 2,
-                FIELDTERMINATOR = '','',
                 ROWTERMINATOR   = ''0x0a'',
                 TABLOCK
             );';
@@ -407,8 +407,8 @@ BEGIN
             BULK INSERT bronze.v_crm_customer_addresses
             FROM ''' + @file_path + N'''
             WITH (
+                FORMAT          = ''CSV'',
                 FIRSTROW        = 2,
-                FIELDTERMINATOR = '','',
                 ROWTERMINATOR   = ''0x0a'',
                 TABLOCK
             );';

@@ -197,7 +197,7 @@ for i, cust_id in enumerate(customer_ids):
     
     # Generate 16-digit Indonesian NIK
     # 2 digit prov + 2 digit kab + 2 digit kec + 6 digit tgl/bln/thn lahir + 4 digit counter
-    clean_nik = f"327{random.randint(10, 99)}{random.randint(1000000000, 9999999999)}"
+    clean_nik = f"3271{random.randint(10, 99)}{random.randint(1000000000, 9999999999)}"
     
     # Generate Indonesian Mobile Phone
     phone_prefix = random.choice(["0812", "0813", "0821", "0852", "0857", "0878", "0896"])

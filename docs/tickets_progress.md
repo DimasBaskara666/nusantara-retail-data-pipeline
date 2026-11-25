@@ -195,54 +195,87 @@ COMPLETED AT: 2026-11-24 18:00:00
 
 ========================================================================================
 TICKET: [DE-303] Transforming & Quarantining Dirty Data (Customers, Transactions, Items)
-STATUS: [IN PROGRESS]
+STATUS: [COMPLETED]
 PRIORITY: Blocker / Critical
 ASSIGNED TO: Dimas Bratakusumah
 TARGET SCRIPT: sql/03_silver/03_sp_transform_silver_transactions_and_customers.sql
+COMPLETED AT: 2026-11-25 14:25:00
 ========================================================================================
 
 1. BUSINESS & TECHNICAL CONTEXT:
    Ini adalah inti dari Data Quality & Governance di Silver Layer.
-   Kita memproses 3 entitas yang memiliki anomali sengaja diinjeksi:
-   - Pelanggan (`crm_customers`): NIK cacat, nomor HP kotor, tanggal lahir masa depan.
-   - Transaksi Kasir (`pos_transactions`): 160 transaksi kembar, format tanggal rusak.
-   - Baris Transaksi (`pos_transaction_items`): kuantitas minus/nol, harga nol, dan orphan SKU.
-   
-   Prinsip Dual-Stream Processing:
-   - Baris yang VALID dimasukkan ke tabel `silver.<tabel>`.
-   - Baris yang CACAT diarahkan ke tabel `silver_quarantine.<tabel>` lengkap dengan
-     `reject_reason` dan `error_code`.
-   - Metrics rows_written dan rows_quarantined wajib dilaporkan ke `etl.sp_log_pipeline_run`.
+   Memproses 3 entitas yang memiliki anomali sengaja diinjeksi dengan pola Dual-Stream Processing:
+   - Valid records -> skema `silver`
+   - Invalid records -> skema `silver_quarantine` lengkap dengan `reject_reason` dan `error_code`
+
+2. TARGET ARTIFACT:
+   sql/03_silver/03_sp_transform_silver_transactions_and_customers.sql
+
+3. ACCEPTANCE CRITERIA:
+   [x] 1. Context aktif di 'NusantaraRetailDW'.
+   [x] 2. Membuat Stored Procedure `silver.sp_transform_silver_transactions_and_customers`.
+   [x] 3. Pemrosesan Pelanggan (1.500 baris): 1.417 clean masuk Silver, 83 cacat masuk Karantina (18 tanggal lahir, 65 NIK).
+   [x] 4. Pemrosesan Transaksi (8.160 baris): 160 duplikat disaring via ROW_NUMBER(), 92 tanggal rusak masuk Karantina, 7.908 bersih masuk Silver.
+   [x] 5. Pemrosesan Item Transaksi (19.473 baris): 18.842 bersih masuk Silver, 631 cacat masuk Karantina (304 orphan SKU, 243 qty <= 0, 84 price <= 0).
+   [x] 6. Pelaporan rows_written dan rows_quarantined ke `etl.sp_log_pipeline_run` terverifikasi SUCCESS.
+
+========================================================================================
+TICKET: [DE-401] Designing Gold Layer Kimball Star Schema DDL & Indexing
+STATUS: [IN PROGRESS]
+PRIORITY: High
+ASSIGNED TO: Dimas Bratakusumah
+TARGET SCRIPT: sql/04_gold/01_create_gold_tables.sql
+========================================================================================
+
+1. BUSINESS & TECHNICAL CONTEXT:
+   Kita memasuki Sprint 4: Gold Layer (Business Mart / Analytical Layer).
+   Di layer ini, data bersih dari Silver disusun ulang ke dalam pemodelan dimensional
+   Ralph Kimball (Star Schema) yang terdiri dari 4 tabel Dimensi dan 1 tabel Fakta:
+   - `gold.dim_date`     : Kalender analitik lengkap beserta penanda akhir pekan & hari libur nasional.
+   - `gold.dim_store`    : Master gerai beserta pengelompokan region.
+   - `gold.dim_product`  : Katalog produk beserta hitungan persentase margin laba.
+   - `gold.dim_customer` : Dimensi pelanggan dengan pola SCD Type 2 (Surrogate Key + valid_from/valid_to/is_current)
+                           serta mendukung Unknown Member (-1) untuk pembeli non-member.
+   - `gold.fact_pos_sales` : Tabel fakta penjualan pada granularity baris item struk kasir,
+                             dilengkapi Foreign Keys dan Non-Clustered Indexes untuk performa query analitik.
 
 2. TARGET ARTIFACT:
    Buat file baru di path:
-   nusantara-retail-data-pipeline/sql/03_silver/03_sp_transform_silver_transactions_and_customers.sql
+   nusantara-retail-data-pipeline/sql/04_gold/01_create_gold_tables.sql
 
 3. ACCEPTANCE CRITERIA:
-   [ ] 1. Context aktif di 'NusantaraRetailDW'.
-   [ ] 2. Membuat Stored Procedure `CREATE OR ALTER PROCEDURE silver.sp_transform_silver_transactions_and_customers`:
-          - Parameter `@batch_id VARCHAR(50) = NULL`
-   [ ] 3. Logika Pemrosesan Pelanggan (`crm_customers`):
-          A. Karantina (silver_quarantine.crm_customers):
-             - NIK yang panjangnya != 16 atau mengandung karakter selain angka -> 'ERR_NIK_INVALID'
-             - birth_date yang tidak bisa di-parse atau di masa depan (> CURRENT_DATE) -> 'ERR_BIRTH_DATE_INVALID'
-          B. Clean (silver.crm_customers):
-             - NIK valid 16 digit, gender 'L'/'P', birth_date valid, registration_date valid.
-             - Normalisasi nomor HP (format standar '+62...').
-   [ ] 4. Logika Pemrosesan Transaksi (`pos_transactions`):
-          A. Karantina (silver_quarantine.pos_transactions):
-             - transaction_date yang tidak bisa di-parse (e.g. 'INVALID_DATE_SYNC') -> 'ERR_INVALID_DATE_FORMAT'
-          B. Clean (silver.pos_transactions):
-             - Tanggal berhasil di-parse ke DATETIME2(0).
-             - Deduplikasi via CTE: ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY _ingested_at DESC) = 1.
-   [ ] 5. Logika Pemrosesan Item Transaksi (`pos_transaction_items`):
-          A. Karantina (silver_quarantine.pos_transaction_items):
-             - quantity <= 0 -> 'ERR_QTY_NON_POSITIVE'
-             - unit_price <= 0 -> 'ERR_PRICE_ZERO_OR_NEGATIVE'
-             - product_sku tidak terdaftar di `silver.crm_products` -> 'ERR_ORPHAN_SKU'
-          B. Clean (silver.pos_transaction_items):
-             - quantity > 0, unit_price > 0, product_sku terdaftar di master produk.
-   [ ] 6. Di setiap proses, laporkan jumlah rows_written dan rows_quarantined ke `etl.sp_log_pipeline_run`.
-   [ ] 7. Eksekusi procedure dan verifikasi bahwa data terdistribusi dengan benar antara
-          tabel clean (Silver) dan tabel karantina (Silver Quarantine).
+   [ ] 1. Context aktif di database 'NusantaraRetailDW'.
+   [ ] 2. Membuat 4 tabel Dimensi di skema `gold` secara defensif (IF OBJECT_ID IS NULL):
+          A. `gold.dim_date`:
+             - date_key (INT PK, format YYYYMMDD), full_date (DATE NOT NULL), year (INT),
+               quarter (TINYINT), month (TINYINT), month_name (VARCHAR(20)), day_of_month (TINYINT),
+               day_of_week (TINYINT), day_name (VARCHAR(20)), is_weekend (BIT), is_holiday (BIT DEFAULT 0)
+          B. `gold.dim_store`:
+             - store_sk (INT IDENTITY(1,1) PK), store_id (VARCHAR(20) NOT NULL),
+               store_name (NVARCHAR(100)), store_format (VARCHAR(20)), city (NVARCHAR(50)),
+               province (NVARCHAR(50)), region_group (VARCHAR(30)), opened_date (DATE)
+          C. `gold.dim_product`:
+             - product_sk (INT IDENTITY(1,1) PK), product_sku (VARCHAR(30) NOT NULL),
+               product_name (NVARCHAR(100)), category_name (NVARCHAR(50)), subcategory_name (NVARCHAR(50)),
+               unit_cost (DECIMAL(18,2)), unit_price (DECIMAL(18,2)), margin_pct (DECIMAL(5,2)),
+               is_active (BIT DEFAULT 1)
+          D. `gold.dim_customer` (SCD Type 2):
+             - customer_sk (INT IDENTITY(1,1) PK), customer_id (VARCHAR(30) NOT NULL),
+               nik (CHAR(16)), full_name (NVARCHAR(100)), gender (CHAR(1)), birth_date (DATE NULL),
+               phone_number (VARCHAR(20)), email (NVARCHAR(100)), city (NVARCHAR(50)),
+               province (NVARCHAR(50)), loyalty_tier (VARCHAR(30) DEFAULT 'Bronze Member'),
+               valid_from (DATE NOT NULL), valid_to (DATE NOT NULL), is_current (BIT DEFAULT 1)
+   [ ] 3. Membuat 1 tabel Fakta `gold.fact_pos_sales`:
+          - sales_item_sk (BIGINT IDENTITY(1,1) PK)
+          - Foreign Keys: date_key (FK dim_date), customer_sk (FK dim_customer),
+            product_sk (FK dim_product), store_sk (FK dim_store)
+          - Degenerate Dimensions: transaction_id (VARCHAR(50)), payment_method (NVARCHAR(50))
+          - Business Measures: quantity (INT), unit_price (DECIMAL(18,2)),
+            discount_amount (DECIMAL(18,2)), gross_sales_amount (DECIMAL(18,2)),
+            net_sales_amount (DECIMAL(18,2)), cogs_amount (DECIMAL(18,2)), gross_profit (DECIMAL(18,2))
+   [ ] 4. Membuat Non-Clustered Indexes pada kolom Foreign Key di `gold.fact_pos_sales`
+          (`IX_fact_pos_sales_date_key`, `IX_fact_pos_sales_customer_sk`, `IX_fact_pos_sales_product_sk`, `IX_fact_pos_sales_store_sk`)
+          dan pada kolom business key + `is_current` di `gold.dim_customer` (`IX_dim_customer_lookup`).
+   [ ] 5. Di akhir script, query `sys.tables` dan `sys.indexes` untuk memverifikasi kelima tabel
+          Gold beserta index-nya sudah terbentuk dengan benar.
 ========================================================================================

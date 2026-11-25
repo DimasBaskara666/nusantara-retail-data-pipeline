@@ -12,6 +12,7 @@ ENV/
 
 # IDE & OS files
 .vscode/
+.vs/
 .idea/
 *.swp
 *.swo

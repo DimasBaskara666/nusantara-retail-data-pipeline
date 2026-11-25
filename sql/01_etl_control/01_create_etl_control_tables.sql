@@ -14,8 +14,8 @@ BEGIN CREATE TABLE etl.pipeline_run (
     status VARCHAR(20) NOT NULL DEFAULT 'RUNNING', -- ('RUNNING', 'SUCCESS', 'FAILED')
     rows_read INT NULL DEFAULT 0,
     rows_written INT NULL DEFAULT 0,
-    rows_quarantined INT NULL DEFAULT NULL,
-    error_message NVARCHAR(MAX) NULL
+    rows_quarantined INT NULL DEFAULT 0,
+    error_message NVARCHAR(MAX) NULL,
 
     CONSTRAINT pk_runid PRIMARY KEY (run_id)
 );
@@ -27,9 +27,9 @@ BEGIN CREATE TABLE etl.dq_rules_catalog (
     entity_name VARCHAR(50) NOT NULL, -- (contoh: 'pos_transactions', 'pos_items', 'crm_customers')
     column_name VARCHAR(50) NOT NULL,
     rule_type VARCHAR(30) NOT NULL, -- ('NOT_NULL', 'RANGE', 'REGEX_LENGTH', 'VALID_DATE')
-    validation_logic NVARCHAR(255) NOT NULL,
+    validation_logic NVARCHAR(100) NOT NULL,
     severity VARCHAR(20) NOT NULL, -- ('CRITICAL', 'WARNING')
-    is_active BIT NOT NULL DEFAULT 1
+    is_active BIT NOT NULL DEFAULT 1,
 
     CONSTRAINT pk_ruleid PRIMARY KEY (rule_id)
 );
