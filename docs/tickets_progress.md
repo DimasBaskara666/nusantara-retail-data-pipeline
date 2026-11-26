@@ -272,54 +272,68 @@ COMPLETED AT: 2026-11-26 22:05:00
 
 ========================================================================================
 TICKET: [DE-403] Loading Gold Fact Table (Point-in-Time SCD2 Lookup & Financial Measures)
-STATUS: [IN PROGRESS]
+STATUS: [COMPLETED]
 PRIORITY: Blocker / Critical
 ASSIGNED TO: Dimas Bratakusumah
 TARGET SCRIPT: sql/04_gold/03_sp_load_gold_fact_sales.sql
+COMPLETED AT: 2026-11-26 23:20:00
 ========================================================================================
 
 1. BUSINESS & TECHNICAL CONTEXT:
-   Ini adalah puncak dari pemodelan Ralph Kimball: mengisi tabel fakta `gold.fact_pos_sales`
-   dengan menghubungkan transaksi item bersih di Silver ke keempat Surrogate Key Dimensi di Gold,
+   Mengisi tabel fakta `gold.fact_pos_sales` dengan menghubungkan transaksi item bersih di Silver
+   ke keempat Surrogate Key Dimensi di Gold (termasuk Unknown Member -1 dan SCD2 point-in-time),
    serta menghitung seluruh metrik finansial (Gross Sales, Discount, Net Sales, COGS, Gross Profit).
-   
-   Tantangan Senior (Point-in-Time Lookup & Referential Resilience):
-   - Transaksi dari pembeli non-member (`customer_id IS NULL`) atau member yang terkarantina
-     tidak boleh dibuang (karena uang belanja tetap sah!). Mereka harus di-resolve ke `customer_sk = -1`.
-   - Untuk member yang pernah pindah kota (SCD Type 2), transaksi harus dicocokkan dengan versi
-     domisili pelanggan PADA SAAT TANGGAL TRANSAKSI TERJADI (`transaction_date BETWEEN valid_from AND valid_to`),
-     dengan fallback ke record aktif (`is_current = 1`) jika transaksi terjadi sebelum tanggal registrasi.
+
+2. TARGET ARTIFACT:
+   sql/04_gold/03_sp_load_gold_fact_sales.sql
+
+3. ACCEPTANCE CRITERIA:
+   [x] 1. Context aktif di 'NusantaraRetailDW'.
+   [x] 2. Membuat Stored Procedure `gold.sp_load_gold_fact_sales` dengan audit logging.
+   [x] 3. Pemuatan idempotent via TRUNCATE + INSERT.
+   [x] 4. Join ke dim_date, dim_store, dim_product, dan two-tier SCD2 lookup ke dim_customer
+          (point-in-time -> current -> fallback -1).
+   [x] 5. Kalkulasi 7 Business Measures dengan presisi DECIMAL(18,2).
+   [x] 6. Eksekusi sukses: 18.618 baris (7.165 Unknown -1 + 11.453 Registered Member),
+          Net Revenue Rp 827.004.930,00, Gross Profit Rp 162.447.080,00.
+
+========================================================================================
+TICKET: [DE-501] Building Executive Analytical Views & BI Reporting Layer
+STATUS: [IN PROGRESS]
+PRIORITY: High
+ASSIGNED TO: Dimas Bratakusumah
+TARGET SCRIPT: sql/05_analytics/01_create_analytical_views.sql
+========================================================================================
+
+1. BUSINESS & TECHNICAL CONTEXT:
+   Seluruh Data Warehouse (Bronze, Silver, Quarantine, Gold) kini sudah terisi penuh.
+   Langkah terakhir di sisi SQL adalah membuktikan nilai bisnisnya melalui Serving Layer
+   berupa 4 Analytical Views siap pakai untuk dashboard Power BI / eksekutif, dengan menerapkan
+   Window Functions yang sudah Mas Dimas kuasai (LAG, SUM() OVER, ROW_NUMBER, ROUND).
 
 2. TARGET ARTIFACT:
    Buat file baru di path:
-   nusantara-retail-data-pipeline/sql/04_gold/03_sp_load_gold_fact_sales.sql
+   nusantara-retail-data-pipeline/sql/05_analytics/01_create_analytical_views.sql
 
 3. ACCEPTANCE CRITERIA:
    [ ] 1. Context aktif di database 'NusantaraRetailDW'.
-   [ ] 2. Membuat Stored Procedure `CREATE OR ALTER PROCEDURE gold.sp_load_gold_fact_sales`:
-          - Parameter `@batch_id VARCHAR(50) = NULL`
-          - Dibungkus blok `TRY...CATCH` dan dicatat ke `etl.sp_log_pipeline_run` (layer_name = 'GOLD').
-   [ ] 3. Lakukan pemuatan idempotent:
-          - `TRUNCATE TABLE gold.fact_pos_sales` (tabel fakta boleh di-truncate karena tidak dirujuk FK)
-            atau muat ulang secara aman ke tabel fakta.
-   [ ] 4. Gabungkan `silver.pos_transaction_items i` dengan:
-          - `INNER JOIN silver.pos_transactions t` (hanya item yang header transaksinya lolos Silver)
-          - `INNER JOIN gold.dim_date d` ON `CAST(t.transaction_date AS DATE) = d.full_date`
-          - `INNER JOIN gold.dim_store s` ON `t.store_id = s.store_id`
-          - `INNER JOIN gold.dim_product p` ON `i.product_sku = p.product_sku`
-          - `LEFT JOIN gold.dim_customer c_hist` ON `t.customer_id = c_hist.customer_id AND CAST(t.transaction_date AS DATE) BETWEEN c_hist.valid_from AND c_hist.valid_to`
-          - `LEFT JOIN gold.dim_customer c_curr` ON `t.customer_id = c_curr.customer_id AND c_curr.is_current = 1`
-          - Gunakan `COALESCE(c_hist.customer_sk, c_curr.customer_sk, -1)` untuk kolom `customer_sk`.
-   [ ] 5. Hitung 7 Business Measures dengan presisi `DECIMAL(18,2)`:
-          - `quantity`           : `i.quantity`
-          - `unit_price`         : `i.unit_price`
-          - `gross_sales_amount` : `i.quantity * i.unit_price`
-          - `discount_amount`    : `(i.quantity * i.unit_price) * (i.discount_pct / 100.0)`
-          - `net_sales_amount`   : `(i.quantity * i.unit_price) - ((i.quantity * i.unit_price) * (i.discount_pct / 100.0))`
-          - `cogs_amount`        : `i.quantity * p.unit_cost`
-          - `gross_profit`       : `net_sales_amount - cogs_amount`
-   [ ] 6. Eksekusi `EXEC gold.sp_load_gold_fact_sales;` dan verifikasi:
-          - Jumlah baris di `gold.fact_pos_sales` (~18.618 baris item yang memiliki header transaksi valid).
-          - Total Gross Revenue, Net Revenue, dan Gross Profit (IDR).
-          - Distribusi transaksi yang masuk ke `customer_sk = -1` vs member terdaftar.
+   [ ] 2. Membuat 4 Views di skema `gold` (CREATE OR ALTER VIEW):
+          A. `gold.v_monthly_revenue_growth`:
+             - Agregasi bulanan (`year`, `month`, `month_name`, `total_transactions`, `net_revenue`, `gross_profit`).
+             - Gunakan `LAG(net_revenue) OVER (ORDER BY year, month)` untuk menghitung `prev_month_revenue`
+               dan `mom_growth_pct` (Month-over-Month growth dalam persen).
+          B. `gold.v_pareto_product_analysis`:
+             - Agregasi per produk (`product_sku`, `product_name`, `category_name`, `total_qty_sold`, `total_net_revenue`, `total_gross_profit`).
+             - Gunakan Window Function `SUM(total_net_revenue) OVER ()` untuk menghitung `revenue_share_pct`,
+               dan `SUM(...) OVER (ORDER BY total_net_revenue DESC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`
+               untuk `cumulative_revenue_pct` + klasifikasi Pareto (`'Top 80% Core'` vs `'Bottom 20% Tail'`).
+          C. `gold.v_regional_store_performance`:
+             - Agregasi berdasarkan `region_group`, `province`, `store_format`, `store_name`:
+               `total_transactions`, `total_net_revenue`, `total_gross_profit`, serta `profit_margin_pct`.
+               Tambahkan ranking toko terbaik per region menggunakan `RANK() OVER (PARTITION BY region_group ORDER BY SUM(net_sales_amount) DESC)`.
+          D. `gold.v_holiday_vs_weekday_sales`:
+             - Bandingkan performa rata-rata harian (`avg_daily_revenue`) antara:
+               `'National Holiday'`, `'Weekend'`, dan `'Regular Weekday'` berdasarkan `dim_date.is_holiday` dan `dim_date.is_weekend`.
+   [ ] 3. Di akhir script, jalankan query `SELECT` dari keempat View tersebut untuk menampilkan
+          insight bisnis nyata PT Nusantara Retail Sentosa.
 ========================================================================================

@@ -119,23 +119,28 @@ END;
 GO
 
 --4. non-clustered indexes pada table fakta (foregin key lookups)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fact_pos_sales_date_key')
 CREATE NONCLUSTERED INDEX IX_fact_pos_sales_date_key
 	ON gold.fact_pos_sales (date_key);
 GO
 
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fact_pos_sales_customer_sk')
 CREATE NONCLUSTERED INDEX IX_fact_pos_sales_customer_sk
 	ON gold.fact_pos_sales (customer_sk);
 GO
 
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fact_pos_sales_product_sk')
 CREATE NONCLUSTERED INDEX IX_fact_pos_sales_product_sk
     ON gold.fact_pos_sales (product_sk);
 GO
 
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fact_pos_sales_store_sk')
 CREATE NONCLUSTERED INDEX IX_fact_pos_sales_store_sk
 	ON gold.fact_pos_sales (store_sk);
 GO
 
 --index ccomposite untuk pencarian cepat SCD type 2 di dimensi ccustomer
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_dim_customer_lookup')
 CREATE NONCLUSTERED INDEX IX_dim_customer_lookup
 	ON gold.dim_customer (customer_id, is_current);
 GO
