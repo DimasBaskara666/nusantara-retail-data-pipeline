@@ -245,48 +245,81 @@ COMPLETED AT: 2026-11-25 22:45:00
 
 ========================================================================================
 TICKET: [DE-402] Loading Gold Dimensions (Date Calendar, Store, Product & SCD Type 2 Customer)
-STATUS: [IN PROGRESS]
+STATUS: [COMPLETED]
 PRIORITY: Blocker / Critical
 ASSIGNED TO: Dimas Bratakusumah
 TARGET SCRIPT: sql/04_gold/02_sp_load_gold_dimensions.sql
+COMPLETED AT: 2026-11-26 22:05:00
 ========================================================================================
 
 1. BUSINESS & TECHNICAL CONTEXT:
    Setelah struktur Star Schema Gold terbentuk, kita membangun Stored Procedure untuk
-   mengisi 4 tabel Dimensi (`gold.dim_date`, `gold.dim_store`, `gold.dim_product`, dan `gold.dim_customer`).
-   Di tiket ini kita mempraktikkan dua teknik senior Data Engineering:
-   - **Recursive CTE** (Materi #9) untuk men-generate tabel kalender `dim_date` tahun 2025-2026.
-   - **SCD Type 2 (Slowly Changing Dimension)** untuk `dim_customer`:
-     * Memasukkan member khusus `customer_sk = -1` ('Unknown / Walk-In Customer') agar pembeli
-       non-member di kasir tetap memiliki Foreign Key yang valid.
-     * Membangun histori riwayat alamat pelanggan dari `silver.crm_customer_addresses`
-       menggunakan Window Function `LEAD()` untuk menentukan `valid_to` dan `is_current`!
+   mengisi 4 tabel Dimensi (gold.dim_date, gold.dim_store, gold.dim_product, gold.dim_customer)
+   menggunakan Recursive CTE dan logika SCD Type 2.
+
+2. TARGET ARTIFACT:
+   sql/04_gold/02_sp_load_gold_dimensions.sql
+
+3. ACCEPTANCE CRITERIA:
+   [x] 1. Context aktif di 'NusantaraRetailDW'.
+   [x] 2. Membuat Stored Procedure `gold.sp_load_gold_dimensions` dengan audit logging.
+   [x] 3. `gold.dim_date`: 730 baris kalender 2025-2026 via Recursive CTE + 8 hari libur tetap.
+   [x] 4. `gold.dim_store`: 20 gerai termuat secara idempotent.
+   [x] 5. `gold.dim_product`: 35 produk beserta kalkulasi margin_pct termuat secara idempotent.
+   [x] 6. `gold.dim_customer`: Unknown Member (-1) dan 1.615 baris histori SCD Type 2 via LEAD()
+          (total 1.616 baris, melacak perpindahan kota dengan valid_from, valid_to, is_current).
+   [x] 7. Eksekusi sukses dan verifikasi histori SCD Type 2 tervalidasi.
+
+========================================================================================
+TICKET: [DE-403] Loading Gold Fact Table (Point-in-Time SCD2 Lookup & Financial Measures)
+STATUS: [IN PROGRESS]
+PRIORITY: Blocker / Critical
+ASSIGNED TO: Dimas Bratakusumah
+TARGET SCRIPT: sql/04_gold/03_sp_load_gold_fact_sales.sql
+========================================================================================
+
+1. BUSINESS & TECHNICAL CONTEXT:
+   Ini adalah puncak dari pemodelan Ralph Kimball: mengisi tabel fakta `gold.fact_pos_sales`
+   dengan menghubungkan transaksi item bersih di Silver ke keempat Surrogate Key Dimensi di Gold,
+   serta menghitung seluruh metrik finansial (Gross Sales, Discount, Net Sales, COGS, Gross Profit).
+   
+   Tantangan Senior (Point-in-Time Lookup & Referential Resilience):
+   - Transaksi dari pembeli non-member (`customer_id IS NULL`) atau member yang terkarantina
+     tidak boleh dibuang (karena uang belanja tetap sah!). Mereka harus di-resolve ke `customer_sk = -1`.
+   - Untuk member yang pernah pindah kota (SCD Type 2), transaksi harus dicocokkan dengan versi
+     domisili pelanggan PADA SAAT TANGGAL TRANSAKSI TERJADI (`transaction_date BETWEEN valid_from AND valid_to`),
+     dengan fallback ke record aktif (`is_current = 1`) jika transaksi terjadi sebelum tanggal registrasi.
 
 2. TARGET ARTIFACT:
    Buat file baru di path:
-   nusantara-retail-data-pipeline/sql/04_gold/02_sp_load_gold_dimensions.sql
+   nusantara-retail-data-pipeline/sql/04_gold/03_sp_load_gold_fact_sales.sql
 
 3. ACCEPTANCE CRITERIA:
    [ ] 1. Context aktif di database 'NusantaraRetailDW'.
-   [ ] 2. Membuat Stored Procedure `CREATE OR ALTER PROCEDURE gold.sp_load_gold_dimensions`:
+   [ ] 2. Membuat Stored Procedure `CREATE OR ALTER PROCEDURE gold.sp_load_gold_fact_sales`:
           - Parameter `@batch_id VARCHAR(50) = NULL`
-          - Setiap langkah tabel dibungkus `TRY...CATCH` dan dicatat ke `etl.sp_log_pipeline_run` (layer_name = 'GOLD').
-   [ ] 3. Mengisi `gold.dim_date` (2025-01-01 s.d. 2026-12-31 = 730 baris) secara idempotent (hanya insert tanggal yang belum ada):
-          - Menggunakan **Recursive CTE** dengan opsi `OPTION (MAXRECURSION 1000)`.
-          - `date_key`: integer format `YYYYMMDD` (contoh: `20261125`).
-          - `is_weekend`: `1` jika Sabtu/Minggu, selain itu `0`.
-          - `is_holiday`: `1` untuk hari libur nasional tetap (Tahun Baru 1 Jan, Kemerdekaan 17 Agu, Natal 25 Des, dll.).
-   [ ] 4. Mengisi `gold.dim_store` dari `silver.pos_stores` secara idempotent (gunakan `MERGE` atau insert baru jika `store_id` belum ada):
-          - Target: 20 gerai.
-   [ ] 5. Mengisi `gold.dim_product` dari `silver.crm_products` secara idempotent:
-          - Hitung `margin_pct = CAST(((unit_price - unit_cost) / NULLIF(unit_price, 0)) * 100 AS DECIMAL(5,2))`.
-          - Target: 35 produk.
-   [ ] 6. Mengisi `gold.dim_customer` dengan **Unknown Member (-1)** dan **SCD Type 2**:
-          - Pastikan baris `customer_sk = -1` (`customer_id = 'UNKNOWN'`) dimasukkan via `SET IDENTITY_INSERT gold.dim_customer ON` jika belum ada.
-          - Gabungkan `silver.crm_customers` (1.417 pelanggan bersih) dengan `silver.crm_customer_addresses` (riwayat alamat).
-          - Gunakan `LEAD(effective_date) OVER (PARTITION BY customer_id ORDER BY effective_date ASC)` untuk menghitung kolom `valid_to`:
-            * Jika ada alamat berikutnya: `valid_to = DATEADD(DAY, -1, next_effective_date)` dan `is_current = 0`.
-            * Jika tidak ada alamat berikutnya: `valid_to = '9999-12-31'` dan `is_current = 1`.
-   [ ] 7. Eksekusi `EXEC gold.sp_load_gold_dimensions;` dan verifikasi jumlah baris keempat tabel dimensi,
-          termasuk memverifikasi pelanggan yang memiliki lebih dari 1 versi SCD Type 2 (`is_current = 0` dan `is_current = 1`).
+          - Dibungkus blok `TRY...CATCH` dan dicatat ke `etl.sp_log_pipeline_run` (layer_name = 'GOLD').
+   [ ] 3. Lakukan pemuatan idempotent:
+          - `TRUNCATE TABLE gold.fact_pos_sales` (tabel fakta boleh di-truncate karena tidak dirujuk FK)
+            atau muat ulang secara aman ke tabel fakta.
+   [ ] 4. Gabungkan `silver.pos_transaction_items i` dengan:
+          - `INNER JOIN silver.pos_transactions t` (hanya item yang header transaksinya lolos Silver)
+          - `INNER JOIN gold.dim_date d` ON `CAST(t.transaction_date AS DATE) = d.full_date`
+          - `INNER JOIN gold.dim_store s` ON `t.store_id = s.store_id`
+          - `INNER JOIN gold.dim_product p` ON `i.product_sku = p.product_sku`
+          - `LEFT JOIN gold.dim_customer c_hist` ON `t.customer_id = c_hist.customer_id AND CAST(t.transaction_date AS DATE) BETWEEN c_hist.valid_from AND c_hist.valid_to`
+          - `LEFT JOIN gold.dim_customer c_curr` ON `t.customer_id = c_curr.customer_id AND c_curr.is_current = 1`
+          - Gunakan `COALESCE(c_hist.customer_sk, c_curr.customer_sk, -1)` untuk kolom `customer_sk`.
+   [ ] 5. Hitung 7 Business Measures dengan presisi `DECIMAL(18,2)`:
+          - `quantity`           : `i.quantity`
+          - `unit_price`         : `i.unit_price`
+          - `gross_sales_amount` : `i.quantity * i.unit_price`
+          - `discount_amount`    : `(i.quantity * i.unit_price) * (i.discount_pct / 100.0)`
+          - `net_sales_amount`   : `(i.quantity * i.unit_price) - ((i.quantity * i.unit_price) * (i.discount_pct / 100.0))`
+          - `cogs_amount`        : `i.quantity * p.unit_cost`
+          - `gross_profit`       : `net_sales_amount - cogs_amount`
+   [ ] 6. Eksekusi `EXEC gold.sp_load_gold_fact_sales;` dan verifikasi:
+          - Jumlah baris di `gold.fact_pos_sales` (~18.618 baris item yang memiliki header transaksi valid).
+          - Total Gross Revenue, Net Revenue, dan Gross Profit (IDR).
+          - Distribusi transaksi yang masuk ke `customer_sk = -1` vs member terdaftar.
 ========================================================================================
