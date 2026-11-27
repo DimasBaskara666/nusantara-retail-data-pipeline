@@ -299,41 +299,55 @@ COMPLETED AT: 2026-11-26 23:20:00
 
 ========================================================================================
 TICKET: [DE-501] Building Executive Analytical Views & BI Reporting Layer
-STATUS: [IN PROGRESS]
+STATUS: [COMPLETED]
 PRIORITY: High
 ASSIGNED TO: Dimas Bratakusumah
 TARGET SCRIPT: sql/05_analytics/01_create_analytical_views.sql
+COMPLETED AT: 2026-11-27 17:25:00
 ========================================================================================
 
 1. BUSINESS & TECHNICAL CONTEXT:
-   Seluruh Data Warehouse (Bronze, Silver, Quarantine, Gold) kini sudah terisi penuh.
-   Langkah terakhir di sisi SQL adalah membuktikan nilai bisnisnya melalui Serving Layer
-   berupa 4 Analytical Views siap pakai untuk dashboard Power BI / eksekutif, dengan menerapkan
-   Window Functions yang sudah Mas Dimas kuasai (LAG, SUM() OVER, ROW_NUMBER, ROUND).
+   Menyajikan 4 Analytical Views siap pakai di skema `gold` untuk dashboard eksekutif
+   menggunakan Window Functions (LAG, SUM() OVER, RANK, dan Window Frame).
 
 2. TARGET ARTIFACT:
-   Buat file baru di path:
-   nusantara-retail-data-pipeline/sql/05_analytics/01_create_analytical_views.sql
+   sql/05_analytics/01_create_analytical_views.sql
 
 3. ACCEPTANCE CRITERIA:
-   [ ] 1. Context aktif di database 'NusantaraRetailDW'.
-   [ ] 2. Membuat 4 Views di skema `gold` (CREATE OR ALTER VIEW):
-          A. `gold.v_monthly_revenue_growth`:
-             - Agregasi bulanan (`year`, `month`, `month_name`, `total_transactions`, `net_revenue`, `gross_profit`).
-             - Gunakan `LAG(net_revenue) OVER (ORDER BY year, month)` untuk menghitung `prev_month_revenue`
-               dan `mom_growth_pct` (Month-over-Month growth dalam persen).
-          B. `gold.v_pareto_product_analysis`:
-             - Agregasi per produk (`product_sku`, `product_name`, `category_name`, `total_qty_sold`, `total_net_revenue`, `total_gross_profit`).
-             - Gunakan Window Function `SUM(total_net_revenue) OVER ()` untuk menghitung `revenue_share_pct`,
-               dan `SUM(...) OVER (ORDER BY total_net_revenue DESC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`
-               untuk `cumulative_revenue_pct` + klasifikasi Pareto (`'Top 80% Core'` vs `'Bottom 20% Tail'`).
-          C. `gold.v_regional_store_performance`:
-             - Agregasi berdasarkan `region_group`, `province`, `store_format`, `store_name`:
-               `total_transactions`, `total_net_revenue`, `total_gross_profit`, serta `profit_margin_pct`.
-               Tambahkan ranking toko terbaik per region menggunakan `RANK() OVER (PARTITION BY region_group ORDER BY SUM(net_sales_amount) DESC)`.
-          D. `gold.v_holiday_vs_weekday_sales`:
-             - Bandingkan performa rata-rata harian (`avg_daily_revenue`) antara:
-               `'National Holiday'`, `'Weekend'`, dan `'Regular Weekday'` berdasarkan `dim_date.is_holiday` dan `dim_date.is_weekend`.
-   [ ] 3. Di akhir script, jalankan query `SELECT` dari keempat View tersebut untuk menampilkan
-          insight bisnis nyata PT Nusantara Retail Sentosa.
+   [x] 1. Context aktif di 'NusantaraRetailDW'.
+   [x] 2. Membuat 4 Views di skema `gold`:
+          - gold.v_monthly_revenue_growth (LAG MoM growth)
+          - gold.v_pareto_product_analysis (Cumulative % + Pareto Top 80% Core vs Bottom 20% Tail)
+          - gold.v_regional_store_performance (RANK per region_group + profit margin %)
+          - gold.v_holiday_vs_weekday_sales (Average daily revenue per day_type)
+   [x] 3. Verifikasi seluruh View menghasilkan insight bisnis aktual PT Nusantara Retail Sentosa.
+
+========================================================================================
+TICKET: [DE-601] Python CLI Orchestrator, Reconciliation Tests & Final GitHub Showcase
+STATUS: [IN PROGRESS]
+PRIORITY: High
+ASSIGNED TO: Dimas Bratakusumah
+TARGET ARTIFACTS: pipeline/, tests/, README.md
+========================================================================================
+
+1. BUSINESS & TECHNICAL CONTEXT:
+   Seluruh pipeline SQL Server (Control Plane, Bronze, Silver, Quarantine, Gold, Analytics)
+   telah selesai dan terverifikasi. Untuk melengkapi standar production-grade dan siap
+   dipublikasikan ke GitHub sebagai amunisi portofolio MagangHub Batch 3B:
+   - Dibutuhkan Python CLI Orchestrator (`python -m pipeline run`) untuk mengeksekusi
+     seluruh stored procedure secara berurutan dengan logging terstruktur.
+   - Dibutuhkan automated reconciliation tests (`tests/test_reconciliation.py`) untuk
+     memverifikasi keseimbangan jumlah baris (Bronze = Silver + Quarantine) dan 0 orphan FKs di Gold.
+   - Memperbarui `README.md` dengan metrik hasil eksekusi aktual dan ringkasan insight bisnis.
+
+2. TARGET ARTIFACT:
+   - pipeline/__init__.py, pipeline/config.py, pipeline/runner.py
+   - tests/test_reconciliation.py
+   - README.md (updated with real benchmark & output metrics)
+
+3. ACCEPTANCE CRITERIA:
+   [ ] 1. Python CLI Orchestrator dapat menjalankan pipeline layer-by-layer atau all-in-one.
+   [ ] 2. Script test rekonsiliasi memvalidasi 100% integritas data Bronze -> Silver -> Gold.
+   [ ] 3. README.md menampilkan metrik riil pipeline, panduan Quick Start, dan contoh hasil analitik.
+   [ ] 4. Repository siap di-push ke GitHub dan ditautkan ke CV serta profil pelamaran MagangHub.
 ========================================================================================
