@@ -1,7 +1,7 @@
 # Nusantara Retail Data Pipeline & Warehouse
 > **Enterprise Medallion Data Warehouse (Bronze, Silver, Gold Star Schema) with Automated Audit Logging, Data Quality Quarantine, and SCD Type 2 Lifecycle Tracking.**
 
-![SQL Server](https://img.shields.io/badge/Database-SQL_Server_2022-CC292B?logo=microsoftsqlserver&logoColor=white)
+![SQL Server](https://img.shields.io/badge/Database-SQL_Server-CC292B?logo=microsoftsqlserver&logoColor=white)
 ![T-SQL](https://img.shields.io/badge/Language-T--SQL-blue)
 ![Python](https://img.shields.io/badge/Orchestrator-Python_3.11-3776AB?logo=python&logoColor=white)
 ![Architecture](https://img.shields.io/badge/Design-Extended_Medallion-success)
@@ -12,54 +12,55 @@
 
 ## 1. Project Overview
 
-**Nusantara Retail Data Pipeline** is an end-to-end, production-grade Data Engineering project simulating a national Fast-Moving Consumer Goods (FMCG) and modern trade retail enterprise in Indonesia (**PT Nusantara Retail Sentosa**). 
+**Nusantara Retail Data Pipeline** is an end-to-end Data Engineering project simulating a national Fast-Moving Consumer Goods (FMCG) and modern trade retail network in Indonesia (**PT Nusantara Retail Sentosa**).
 
-The enterprise operates over 150 retail stores (Hypermarket, Supermarket, and Express formats) nationwide. The data engineering mission is to consolidate disparate operational store sales (Point of Sales / POS) and central membership records (CRM), resolve complex real-world data quality anomalies, and build an analytics-ready **Kimball Star Schema Data Warehouse**.
+The enterprise operates **20 retail stores** (Hypermarket, Supermarket, and Express formats) across Jabodetabek, West Java, Central Java, East Java, and Outer Islands. The engineering mission is to consolidate disparate operational store sales (Point of Sales / POS) and central membership records (CRM), resolve complex real-world data quality anomalies, and build an analytics-ready **Kimball Star Schema Data Warehouse**.
 
-### Why This Project Stands Out (Beyond Standard Tutorials)
-Unlike typical tutorial clones that simply ingest clean data and drop errors, this pipeline incorporates senior data engineering design patterns:
-1. **Metadata-Driven ETL & Control Plane (`etl` schema):** Centralized execution logging in `etl.pipeline_run` tracking start/end runtime, rows read, rows written, rows quarantined, and error stack traces inside robust `TRY...CATCH` blocks.
-2. **Data Quality Framework & Quarantine Engine (`silver_quarantine` schema):** Malformed records (e.g., negative quantities, malformed Indonesian NIK, orphan SKUs) are diverted into quarantine tables with standard error codes and human-readable rejection reasons instead of silent drops.
-3. **Slowly Changing Dimensions (SCD Type 2):** Historical customer relocation across Indonesian provinces is tracked in `dim_customer` using surrogate keys, `valid_from`, `valid_to`, and `is_current` flags.
-4. **Referential Integrity & Unknown Member Handling:** Non-member walk-in transactions safely resolve to an explicit `Unknown Member (-1)` record, preserving 100% referential integrity without dropping anonymous sales.
-5. **Indonesian FMCG Domain Context:** Tailored with authentic Indonesian FMCG products, store networks across Java and Outer Islands, 16-digit NIK validation, and local phone number normalization.
+### Why This Project Stands Out
+1. **Metadata-Driven ETL & Control Plane (`etl` schema):** Centralized execution logging in `etl.pipeline_run` tracking start/end runtime, rows read, rows written, rows quarantined, and error messages inside `TRY...CATCH` blocks.
+2. **Data Quality Framework & Quarantine Engine (`silver_quarantine` schema):** Malformed records (e.g., negative quantities, invalid 16-digit Indonesian NIK, unparseable dates, orphan SKUs) are routed into quarantine tables with standardized error codes and rejection reasons instead of silent drops.
+3. **Slowly Changing Dimensions (SCD Type 2):** Customer inter-provincial relocations are tracked in `gold.dim_customer` using surrogate keys, `valid_from`, `valid_to`, and `is_current` flags, computed via `LEAD()` window functions.
+4. **Referential Integrity & Unknown Member Handling:** Non-member walk-in transactions and quarantined customer sales safely resolve to an explicit `Unknown Member (-1)` record, preserving 100% of store revenue in `fact_pos_sales`.
+5. **Automated Python CLI & Reconciliation Testing:** Modular `pyodbc` orchestrator executes all 19 Stored Procedure steps under a unified `batch_id`, followed by a `pytest` suite validating 100% Bronze-to-Silver-to-Gold row accounting.
 
 ---
 
 ## 2. End-to-End Architecture
 
+### 2.1 Extended Medallion Pipeline Flow
+
 ```mermaid
 flowchart TD
     subgraph S["1. Disparate Source Systems (Batch CSV)"]
-        POS["POS In-Store Cashier Systems<br/>(Stores, Transactions, Line Items)"]
-        CRM["Central CRM & Loyalty App<br/>(Customers, Addresses, Products, Tiers)"]
+        POS["POS In-Store Cashier Systems (Stores, Transactions, Line Items)"]
+        CRM["Central CRM and Loyalty App (Customers, Addresses, Products, Tiers)"]
     end
 
     subgraph B["2. Bronze Layer (Raw Staging)"]
-        BRZ["Schema: bronze<br/>- All columns stored as NVARCHAR<br/>- Audit columns: _ingested_at, _source_file, _batch_id"]
+        BRZ["Schema: bronze - Updatable Views and RFC-4180 CSV BULK INSERT with audit columns"]
     end
 
-    subgraph SQ["3. Silver Layer & Data Quality Quarantine"]
+    subgraph SQ["3. Silver Layer and Data Quality Quarantine"]
         direction TB
-        DQ{"Data Quality Gate<br/>(Validation Rules)"}
-        SILVER["Schema: silver (Conformed Data)<br/>- Deduplication via ROW_NUMBER()<br/>- Date parsing & type casting<br/>- Text cleaning & phone normalization"]
-        QUARANTINE["Schema: silver_quarantine<br/>- Stores rejected invalid rows<br/>- Rejection reason, error code, timestamp"]
+        DQ{"Data Quality Gate"}
+        SILVER["Schema: silver - Deduplication via ROW_NUMBER, type casting, phone normalization"]
+        QUARANTINE["Schema: silver_quarantine - Rejected rows with reject_reason and error_code"]
     end
 
     subgraph G["4. Gold Layer (Kimball Star Schema)"]
-        F_SALES["fact_pos_sales<br/>(Grain: 1 row per transaction item)"]
-        D_CUST["dim_customer (SCD Type 2)"]
+        F_SALES["fact_pos_sales (Grain: 1 row per transaction item)"]
+        D_CUST["dim_customer (SCD Type 2 + Unknown -1)"]
         D_PRD["dim_product"]
         D_STR["dim_store"]
-        D_DATE["dim_date"]
+        D_DATE["dim_date (Recursive CTE)"]
     end
 
-    subgraph A["5. Serving Layer (Analytics & BI)"]
-        VIEWS["Analytical Views & KPIs<br/>- Month-over-Month Revenue Growth (LAG)<br/>- 80/20 Pareto Product Contribution<br/>- Regional Sales Migration Patterns"]
+    subgraph A["5. Serving Layer (Analytics and BI)"]
+        VIEWS["Analytical Views: MoM Revenue Growth (LAG), Pareto 80/20, Regional Rank, Holiday Lift"]
     end
 
-    subgraph CP["Control Plane & Audit Logging"]
-        ETL["Schema: etl<br/>- etl.pipeline_run<br/>- etl.dq_rules_catalog"]
+    subgraph CP["Control Plane and Audit Logging"]
+        ETL["Schema: etl - etl.pipeline_run and etl.dq_rules_catalog"]
     end
 
     POS --> BRZ
@@ -78,20 +79,84 @@ flowchart TD
     CP -.-> G
 ```
 
+### 2.2 Gold Layer Kimball Star Schema (ERD)
+
+```mermaid
+erDiagram
+    dim_date ||--o{ fact_pos_sales : "date_key"
+    dim_store ||--o{ fact_pos_sales : "store_sk"
+    dim_product ||--o{ fact_pos_sales : "product_sk"
+    dim_customer ||--o{ fact_pos_sales : "customer_sk"
+
+    dim_date {
+        int date_key PK
+        date full_date
+        int year
+        tinyint quarter
+        tinyint month
+        bit is_weekend
+        bit is_holiday
+    }
+
+    dim_store {
+        int store_sk PK
+        varchar store_id
+        nvarchar store_name
+        varchar store_format
+        nvarchar province
+        varchar region_group
+    }
+
+    dim_product {
+        int product_sk PK
+        varchar product_sku
+        nvarchar product_name
+        nvarchar category_name
+        decimal unit_cost
+        decimal unit_price
+        decimal margin_pct
+    }
+
+    dim_customer {
+        int customer_sk PK
+        varchar customer_id
+        char nik
+        nvarchar full_name
+        nvarchar city
+        nvarchar province
+        date valid_from
+        date valid_to
+        bit is_current
+    }
+
+    fact_pos_sales {
+        bigint sales_item_sk PK
+        int date_key FK
+        int customer_sk FK
+        int product_sk FK
+        int store_sk FK
+        varchar transaction_id
+        int quantity
+        decimal net_sales_amount
+        decimal cogs_amount
+        decimal gross_profit
+    }
+```
+
 ---
 
 ## 3. Injected Real-World Anomalies Catalog
 
-The synthetic dataset specifically injects real-world data corruption patterns to validate pipeline resilience:
+The synthetic dataset injects measurable data corruption patterns to validate pipeline resilience:
 
-| Anomaly ID | Description | Injected Frequency | Pipeline Resolution Strategy |
+| Anomaly ID | Description | Target Entity | Pipeline Resolution Strategy |
 |---|---|---|---|
-| **ANO-01** | Duplicate Cashier Syncs | ~2% of transactions | Deduplicated in Silver via `ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY _ingested_at DESC) = 1`. |
-| **ANO-02** | Inconsistent Date Formats | ~5% mixed `DD/MM/YYYY`, timestamps, invalid strings | Multi-pass parsing with `TRY_CONVERT(DATETIME2, ...)` and fallback quarantine routing. |
-| **ANO-03** | Malformed Indonesian Identifiers | ~7% invalid NIK (not 16 digits) & dirty phone numbers | String cleaning (`REPLACE`, `TRIM`). If length != 16 or non-numeric, routed to `silver_quarantine`. |
-| **ANO-04** | Negative/Zero Quantities & Prices | ~1.5% cashier entry errors (`qty <= 0`, `price <= 0`) | Flagged by Data Quality Engine and moved to `silver_quarantine_pos_items` with code `ERR_NUMERIC_RANGE`. |
-| **ANO-05** | Orphan Product SKUs | ~1.5% unmapped items (`SKU-GHOST-999`) | Referential integrity check routes orphan items to quarantine with code `ERR_ORPHAN_SKU`. |
-| **ANO-06** | Customer Relocation Over Time | 15% of members relocated across provinces | Captured via **SCD Type 2** (`valid_from`, `valid_to`, `is_current = 0/1`). |
+| **ANO-01** | Duplicate Cashier Syncs (160 rows) | `pos_transactions` | Deduplicated in Silver via `ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY _ingested_at DESC) = 1`. |
+| **ANO-02** | Inconsistent & Corrupt Dates (92 rows) | `pos_transactions`, `crm_customers` | Multi-pass parsing with `TRY_CONVERT(..., 120/103)` and fallback routing to `ERR_INVALID_DATE_FORMAT` / `ERR_BIRTH_DATE_INVALID`. |
+| **ANO-03** | Malformed NIK & Phone Formats (65 NIK errors) | `crm_customers` | Cleaned hyphens/spaces and normalized phones to `+62...`; non-16-digit or non-numeric NIKs routed to quarantine (`ERR_NIK_INVALID`). |
+| **ANO-04** | Non-Positive Quantities & Prices (327 rows) | `pos_transaction_items` | Flagged and routed to `silver_quarantine.pos_transaction_items` with codes `ERR_QTY_NON_POSITIVE` and `ERR_PRICE_ZERO_OR_NEGATIVE`. |
+| **ANO-05** | Orphan Product SKUs (304 rows) | `pos_transaction_items` | Referential check against `silver.crm_products` routes unmapped SKUs (`SKU-GHOST-999`) to quarantine (`ERR_ORPHAN_SKU`). |
+| **ANO-06** | Customer Relocation Over Time (198 moves) | `crm_customer_addresses` | Captured via **SCD Type 2** (`valid_from`, `valid_to`, `is_current = 0/1`) and matched via point-in-time range joins. |
 
 ---
 
@@ -99,13 +164,13 @@ The synthetic dataset specifically injects real-world data corruption patterns t
 
 ```text
 nusantara-retail-data-pipeline/
-├── README.md                          <-- You are here
+├── README.md                          <-- Project showcase, Mermaid diagrams, and benchmark metrics
 ├── LICENSE                            <-- MIT Open Source License
 ├── .gitignore
 │
 ├── docs/
 │   ├── architecture_spec.md           <-- Master engineering architecture specification
-│   └── tickets_progress.md            <-- Jira-style engineering sprint & ticket log
+│   └── tickets_progress.md            <-- Jira-style engineering sprint and ticket log
 │
 ├── 01_datasets/                       <-- Seed batch CSV files
 │   ├── source_pos/                    <-- pos_stores.csv, pos_transactions.csv, pos_transaction_items.csv
@@ -115,12 +180,12 @@ nusantara-retail-data-pipeline/
 │   └── generate_retail_data.py        <-- Python synthetic generator (id_ID locale, Faker, Pandas)
 │
 ├── sql/
-│   ├── 00_init/                       <-- Database creation & schema provisioning
+│   ├── 00_init/                       <-- Database creation and schema provisioning
 │   ├── 01_etl_control/                <-- Control plane: etl.pipeline_run, audit stored procedures
-│   ├── 02_bronze/                     <-- Staging tables & batch bulk load procedures
-│   ├── 03_silver/                     <-- Conformed tables, quarantine tables & cleansing procedures
-│   ├── 04_gold/                       <-- Kimball Star Schema (SCD2 dimensions, fact tables & indexing)
-│   └── 05_analytics/                  <-- Executive KPI views & advanced analytical queries
+│   ├── 02_bronze/                     <-- Staging tables and batch bulk load procedures
+│   ├── 03_silver/                     <-- Conformed tables, quarantine tables and cleansing procedures
+│   ├── 04_gold/                       <-- Kimball Star Schema (SCD2 dimensions, fact tables and indexing)
+│   └── 05_analytics/                  <-- Executive KPI views and advanced analytical queries
 │
 ├── pipeline/                          <-- Python CLI automation runner
 │   ├── __init__.py
@@ -128,7 +193,7 @@ nusantara-retail-data-pipeline/
 │   └── runner.py                      <-- CLI entry point (python -m pipeline.runner)
 │
 ├── tests/
-│   └── test_reconciliation.py         <-- Pytest data quality & reconciliation suite
+│   └── test_reconciliation.py         <-- Pytest data quality and reconciliation suite
 │
 ├── pytest.ini
 └── requirements.txt
@@ -156,12 +221,12 @@ End-to-end execution across all 19 pipeline steps completes in **~4 seconds** wi
 
 ### Prerequisites
 * **Python 3.10+**
-* **Microsoft SQL Server 2019 / 2022 / 2025** with **ODBC Driver 18 for SQL Server**
+* **Microsoft SQL Server** with **ODBC Driver 18 for SQL Server**
 * **SQL Server Management Studio (SSMS)** or `sqlcmd`
 
 ### Step 1: Clone Repository & Install Python Dependencies
 ```bash
-git clone https://github.com/<your-username>/nusantara-retail-data-pipeline.git
+git clone https://github.com/DimasBaskara666/nusantara-retail-data-pipeline.git
 cd nusantara-retail-data-pipeline
 pip install -r requirements.txt
 ```
@@ -174,13 +239,13 @@ Execute the SQL scripts inside `sql/` in sequential order (`00_init` -> `01_etl_
 # Execute full Bronze -> Silver -> Gold pipeline with centralized audit summary
 python -m pipeline.runner --layer all
 
-# Run automated data quality & reconciliation tests
+# Run automated data quality and reconciliation tests
 pytest -v
 ```
 
 ---
 
-## 7. Author & Acknowledgements
+## 7. Author & Contact
 * **Lead Engineer:** Dimas Bratakusumah, S.Kom (Informatics, Institut Teknologi Nasional Bandung)
 * **Specialization:** Data Engineering, Database Systems, T-SQL, Python
-* **Contact:** [LinkedIn](https://www.linkedin.com/in/dimas-bratakusumah/) | [GitHub](https://github.com/DimasBaskara666)
+* **Links:** [GitHub](https://github.com/DimasBaskara666) | [LinkedIn](https://www.linkedin.com/in/dimas-bratakusumah-1b480936a/) | [Portfolio](https://dimasbratakusumah.vercel.app/)
