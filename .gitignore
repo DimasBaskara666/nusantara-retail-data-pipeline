@@ -14,6 +14,7 @@ ENV/
 .vscode/
 .vs/
 .idea/
+.pytest_cache/
 *.swp
 *.swo
 Thumbs.db

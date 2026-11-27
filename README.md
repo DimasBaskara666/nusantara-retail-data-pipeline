@@ -105,8 +105,7 @@ nusantara-retail-data-pipeline/
 │
 ├── docs/
 │   ├── architecture_spec.md           <-- Master engineering architecture specification
-│   ├── data_dictionary.md             <-- Comprehensive schema and field definitions
-│   └── diagrams/                      <-- High-resolution architecture visual assets
+│   └── tickets_progress.md            <-- Jira-style engineering sprint & ticket log
 │
 ├── 01_datasets/                       <-- Seed batch CSV files
 │   ├── source_pos/                    <-- pos_stores.csv, pos_transactions.csv, pos_transaction_items.csv
@@ -124,34 +123,64 @@ nusantara-retail-data-pipeline/
 │   └── 05_analytics/                  <-- Executive KPI views & advanced analytical queries
 │
 ├── pipeline/                          <-- Python CLI automation runner
-│   ├── config.py
-│   ├── runner.py
-│   └── logger.py
+│   ├── __init__.py
+│   ├── config.py                      <-- SQL Server ODBC connection helper
+│   └── runner.py                      <-- CLI entry point (python -m pipeline.runner)
 │
-└── tests/                             <-- Automated data quality and reconciliation tests
+├── tests/
+│   └── test_reconciliation.py         <-- Pytest data quality & reconciliation suite
+│
+├── pytest.ini
+└── requirements.txt
 ```
 
 ---
 
-## 5. Quick Start & Setup
+## 5. Verified Pipeline Results & Business Metrics
+
+End-to-end execution across all 19 pipeline steps completes in **~4 seconds** with 100% row-count accounting:
+
+| Metric / Layer | Verified Result |
+|---|---|
+| **Bronze Ingestion** | **30,905** raw records loaded across 7 staging tables (`FORMAT = 'CSV'`, RFC-4180 compliant) |
+| **Silver Cleansing & Deduplication** | **160** duplicate cashier syncs eliminated via `ROW_NUMBER()` |
+| **Data Quality Quarantine** | **806** defective records routed to `silver_quarantine` (83 invalid customers, 92 unparseable dates, 631 item/SKU violations) |
+| **Gold Dimensions** | **730** calendar dates (Recursive CTE), **20** stores, **35** products, **1,616** customer SCD Type 2 rows (incl. Unknown Member `-1`) |
+| **Gold Fact Sales (`fact_pos_sales`)** | **18,618** validated sales items (`7,165` non-member `-1` + `11,453` registered members) |
+| **Total Financial Volume** | **Rp 827,004,930** Net Revenue / **Rp 162,447,080** Gross Profit (~19.6% margin) |
+| **Reconciliation Suite (`pytest -v`)** | **6 / 6 tests passed** in 0.93s |
+
+---
+
+## 6. Quick Start & Setup
 
 ### Prerequisites
-* **Python 3.10+** (with `pandas` and `faker`)
-* **Microsoft SQL Server 2019 / 2022** (Local Express or Docker container)
-* **SQL Server Management Studio (SSMS)** or Azure Data Studio
+* **Python 3.10+**
+* **Microsoft SQL Server 2019 / 2022 / 2025** with **ODBC Driver 18 for SQL Server**
+* **SQL Server Management Studio (SSMS)** or `sqlcmd`
 
-### Step 1: Clone Repository & Generate Seed Data
+### Step 1: Clone Repository & Install Python Dependencies
 ```bash
 git clone https://github.com/<your-username>/nusantara-retail-data-pipeline.git
 cd nusantara-retail-data-pipeline
+pip install -r requirements.txt
+```
 
-# (Optional) Re-generate synthetic datasets with custom seed
-python data_generator/generate_retail_data.py
+### Step 2: Provision Database Objects (First-Time Setup)
+Execute the SQL scripts inside `sql/` in sequential order (`00_init` -> `01_etl_control` -> `02_bronze` -> `03_silver` -> `04_gold` -> `05_analytics`) via SSMS or `sqlcmd`.
+
+### Step 3: Run End-to-End Pipeline via Python CLI & Validate
+```bash
+# Execute full Bronze -> Silver -> Gold pipeline with centralized audit summary
+python -m pipeline.runner --layer all
+
+# Run automated data quality & reconciliation tests
+pytest -v
 ```
 
 ---
 
-## 6. Author & Acknowledgements
+## 7. Author & Acknowledgements
 * **Lead Engineer:** Dimas Bratakusumah, S.Kom (Informatics, Institut Teknologi Nasional Bandung)
 * **Specialization:** Data Engineering, Database Systems, T-SQL, Python
 * **Contact:** [LinkedIn](https://www.linkedin.com) | [GitHub](https://github.com)
