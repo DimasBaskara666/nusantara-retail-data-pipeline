@@ -29,55 +29,7 @@ The enterprise operates **20 retail stores** (Hypermarket, Supermarket, and Expr
 
 ### 2.1 Extended Medallion Pipeline Flow
 
-```mermaid
-flowchart TD
-    subgraph S["1. Disparate Source Systems (Batch CSV)"]
-        POS["POS In-Store Cashier Systems (Stores, Transactions, Line Items)"]
-        CRM["Central CRM and Loyalty App (Customers, Addresses, Products, Tiers)"]
-    end
-
-    subgraph B["2. Bronze Layer (Raw Staging)"]
-        BRZ["Schema: bronze - Updatable Views and RFC-4180 CSV BULK INSERT with audit columns"]
-    end
-
-    subgraph SQ["3. Silver Layer and Data Quality Quarantine"]
-        direction TB
-        DQ{"Data Quality Gate"}
-        SILVER["Schema: silver - Deduplication via ROW_NUMBER, type casting, phone normalization"]
-        QUARANTINE["Schema: silver_quarantine - Rejected rows with reject_reason and error_code"]
-    end
-
-    subgraph G["4. Gold Layer (Kimball Star Schema)"]
-        F_SALES["fact_pos_sales (Grain: 1 row per transaction item)"]
-        D_CUST["dim_customer (SCD Type 2 + Unknown -1)"]
-        D_PRD["dim_product"]
-        D_STR["dim_store"]
-        D_DATE["dim_date (Recursive CTE)"]
-    end
-
-    subgraph A["5. Serving Layer (Analytics and BI)"]
-        VIEWS["Analytical Views: MoM Revenue Growth (LAG), Pareto 80/20, Regional Rank, Holiday Lift"]
-    end
-
-    subgraph CP["Control Plane and Audit Logging"]
-        ETL["Schema: etl - etl.pipeline_run and etl.dq_rules_catalog"]
-    end
-
-    POS --> BRZ
-    CRM --> BRZ
-    BRZ --> DQ
-    DQ -- "Pass Validation" --> SILVER
-    DQ -- "Fail Validation" --> QUARANTINE
-    SILVER --> G
-    D_CUST --- F_SALES
-    D_PRD --- F_SALES
-    D_STR --- F_SALES
-    D_DATE --- F_SALES
-    G --> VIEWS
-    CP -.-> B
-    CP -.-> SQ
-    CP -.-> G
-```
+<img src="./docs/diagrams/architecture_flow.svg" alt="Nusantara Retail Data Pipeline and Warehouse architecture" width="100%" />
 
 ### 2.2 Gold Layer Kimball Star Schema (ERD)
 
@@ -170,7 +122,9 @@ nusantara-retail-data-pipeline/
 │
 ├── docs/
 │   ├── architecture_spec.md           <-- Master engineering architecture specification
-│   └── tickets_progress.md            <-- Jira-style engineering sprint and ticket log
+│   ├── tickets_progress.md            <-- Jira-style engineering sprint and ticket log
+│   └── diagrams/
+│       └── architecture_flow.svg      <-- Animated Medallion pipeline & reconciliation SVG diagram
 │
 ├── 01_datasets/                       <-- Seed batch CSV files
 │   ├── source_pos/                    <-- pos_stores.csv, pos_transactions.csv, pos_transaction_items.csv

@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1018" width="100%" role="img" aria-labelledby="ttl dsc">
+<title id="ttl">Nusantara Retail Data Pipeline and Warehouse architecture</title>
+<desc id="dsc">Seven POS and CRM CSV files (30,905 rows) load into bronze staging, pass through silver conformance where 806 failed rows are quarantined with error codes and 160 duplicates are removed, leaving 29,939 clean rows, then into a gold Kimball star schema (fact_pos_sales with 18,618 rows) served by four executive views. A Python CLI control plane logs all 19 steps, which run in about 4 seconds; a pytest suite passes 6 of 6 reconciliation checks.</desc>
+<defs><style>
+.s{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+.tk{fill:#18363C;animation:8s steps(1,end) infinite}
+.t0{animation-name:r0}@keyframes r0{0%{fill:#BFC7C0}3.0%{fill:#18363C}90%{fill:#BFC7C0}}.t1{animation-name:r1}@keyframes r1{0%{fill:#BFC7C0}5.6%{fill:#18363C}90%{fill:#BFC7C0}}.t2{animation-name:r2}@keyframes r2{0%{fill:#BFC7C0}8.3%{fill:#18363C}90%{fill:#BFC7C0}}.t3{animation-name:r3}@keyframes r3{0%{fill:#BFC7C0}10.9%{fill:#18363C}90%{fill:#BFC7C0}}.t4{animation-name:r4}@keyframes r4{0%{fill:#BFC7C0}13.5%{fill:#18363C}90%{fill:#BFC7C0}}.t5{animation-name:r5}@keyframes r5{0%{fill:#BFC7C0}16.2%{fill:#18363C}90%{fill:#BFC7C0}}.t6{animation-name:r6}@keyframes r6{0%{fill:#BFC7C0}18.8%{fill:#18363C}90%{fill:#BFC7C0}}.t7{animation-name:r7}@keyframes r7{0%{fill:#BFC7C0}21.4%{fill:#18363C}90%{fill:#BFC7C0}}.t8{animation-name:r8}@keyframes r8{0%{fill:#BFC7C0}24.1%{fill:#18363C}90%{fill:#BFC7C0}}.t9{animation-name:r9}@keyframes r9{0%{fill:#BFC7C0}26.7%{fill:#18363C}90%{fill:#BFC7C0}}.t10{animation-name:r10}@keyframes r10{0%{fill:#BFC7C0}29.3%{fill:#18363C}90%{fill:#BFC7C0}}.t11{animation-name:r11}@keyframes r11{0%{fill:#BFC7C0}31.9%{fill:#18363C}90%{fill:#BFC7C0}}.t12{animation-name:r12}@keyframes r12{0%{fill:#BFC7C0}34.6%{fill:#18363C}90%{fill:#BFC7C0}}.t13{animation-name:r13}@keyframes r13{0%{fill:#BFC7C0}37.2%{fill:#18363C}90%{fill:#BFC7C0}}.t14{animation-name:r14}@keyframes r14{0%{fill:#BFC7C0}39.8%{fill:#18363C}90%{fill:#BFC7C0}}.t15{animation-name:r15}@keyframes r15{0%{fill:#BFC7C0}42.5%{fill:#18363C}90%{fill:#BFC7C0}}.t16{animation-name:r16}@keyframes r16{0%{fill:#BFC7C0}45.1%{fill:#18363C}90%{fill:#BFC7C0}}.t17{animation-name:r17}@keyframes r17{0%{fill:#BFC7C0}47.7%{fill:#18363C}90%{fill:#BFC7C0}}.t18{animation-name:r18}@keyframes r18{0%{fill:#BFC7C0}50.4%{fill:#18363C}90%{fill:#BFC7C0}}
+@media (prefers-reduced-motion:reduce){.tk{animation:none!important;fill:#18363C}.pk{display:none!important}}
+</style>
+<marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0.5 L7.5 4 L0 7.5" fill="none" stroke="#18363C" stroke-width="1.2"/></marker>
+<marker id="arL" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0.5 L7.5 4 L0 7.5" fill="none" stroke="#566C71" stroke-width="1.2"/></marker>
+</defs>
+<rect width="1240" height="1018" rx="10" fill="#E4E7E1"/>
+<text x="40" y="72" class="s" font-size="30" fill="#18363C" letter-spacing="-0.6">Nusantara Retail Data Pipeline &amp; Warehouse</text>
+<text x="40" y="102" class="s" font-size="14" fill="#566C71">Indonesian modern FMCG retail. Microsoft SQL Server with T-SQL stored procedures, orchestrated by a Python CLI (pyodbc, pytest).</text>
+<line x1="44" y1="152" x2="1200" y2="152" stroke="#18363C" stroke-width="1.2" marker-end="url(#ar)"/>
+<rect x="40" y="148" width="8" height="8" fill="#18363C"/>
+<rect x="340" y="148" width="8" height="8" fill="#18363C"/>
+<rect x="600" y="148" width="8" height="8" fill="#18363C"/>
+<rect x="900" y="148" width="8" height="8" fill="#18363C"/>
+<text x="194.0" y="143" class="m" font-size="11.5" fill="#566C71" text-anchor="middle">BULK INSERT</text>
+<text x="474.0" y="143" class="m" font-size="11.5" fill="#566C71" text-anchor="middle">T-SQL procedures</text>
+<text x="754.0" y="143" class="m" font-size="11.5" fill="#566C71" text-anchor="middle">star schema load</text>
+<text x="1054.0" y="143" class="m" font-size="11.5" fill="#566C71" text-anchor="middle">serving views</text>
+<text x="58" y="192" class="s" font-size="20" fill="#18363C">Sources</text>
+<text x="58" y="212" class="m" font-size="12" fill="#566C71">7 CSV files, 2.1 MB</text>
+<text x="358" y="192" class="s" font-size="20" fill="#18363C">Bronze</text>
+<text x="358" y="212" class="m" font-size="12" fill="#566C71">bronze schema</text>
+<text x="618" y="192" class="s" font-size="20" fill="#18363C">Silver</text>
+<text x="618" y="212" class="m" font-size="12" fill="#566C71">silver schema</text>
+<text x="918" y="192" class="s" font-size="20" fill="#18363C">Gold</text>
+<text x="918" y="212" class="m" font-size="12" fill="#566C71">gold schema, Kimball star</text>
+<text x="58" y="254" class="s" font-size="12.5" fill="#566C71">POS</text>
+<text x="58" y="276" class="m" font-size="12.5" fill="#18363C">pos_stores</text>
+<text x="300" y="276" class="m" font-size="12.5" fill="#18363C" text-anchor="end">20</text>
+<text x="58" y="297" class="m" font-size="12.5" fill="#18363C">pos_transactions</text>
+<text x="300" y="297" class="m" font-size="12.5" fill="#18363C" text-anchor="end">8,160</text>
+<text x="58" y="318" class="m" font-size="12.5" fill="#18363C">pos_transaction_items</text>
+<text x="300" y="318" class="m" font-size="12.5" fill="#18363C" text-anchor="end">19,473</text>
+<text x="58" y="351" class="s" font-size="12.5" fill="#566C71">CRM</text>
+<text x="58" y="373" class="m" font-size="12.5" fill="#18363C">crm_customers</text>
+<text x="300" y="373" class="m" font-size="12.5" fill="#18363C" text-anchor="end">1,500</text>
+<text x="58" y="394" class="m" font-size="12.5" fill="#18363C">crm_customer_addresses</text>
+<text x="300" y="394" class="m" font-size="12.5" fill="#18363C" text-anchor="end">1,713</text>
+<text x="58" y="415" class="m" font-size="12.5" fill="#18363C">crm_products</text>
+<text x="300" y="415" class="m" font-size="12.5" fill="#18363C" text-anchor="end">35</text>
+<text x="58" y="436" class="m" font-size="12.5" fill="#18363C">crm_loyalty_tiers</text>
+<text x="300" y="436" class="m" font-size="12.5" fill="#18363C" text-anchor="end">4</text>
+<line x1="58" y1="449" x2="300" y2="449" stroke="#BFC7C0"/>
+<text x="58" y="469" class="s" font-size="12.5" fill="#566C71">total</text>
+<text x="300" y="469" class="m" font-size="12.5" fill="#18363C" text-anchor="end">30,905</text>
+<text x="358" y="262" class="s" font-size="28" fill="#18363C" letter-spacing="-0.5">30,905</text>
+<text x="358" y="284" class="s" font-size="13" fill="#566C71">raw rows</text>
+<text x="358" y="320" class="s" font-size="13" fill="#18363C">7 NVARCHAR staging tables</text>
+<text x="358" y="340" class="s" font-size="13" fill="#18363C">Updatable views, RFC-4180</text>
+<text x="358" y="360" class="m" font-size="12" fill="#18363C">BULK INSERT (FORMAT=&#39;CSV&#39;)</text>
+<text x="358" y="398" class="s" font-size="13" fill="#566C71">Audit columns</text>
+<text x="358" y="419" class="m" font-size="12" fill="#18363C">_ingested_at</text>
+<text x="358" y="438" class="m" font-size="12" fill="#18363C">_source_file</text>
+<text x="358" y="457" class="m" font-size="12" fill="#18363C">_batch_id</text>
+<text x="618" y="262" class="s" font-size="28" fill="#18363C" letter-spacing="-0.5">29,939</text>
+<text x="618" y="284" class="s" font-size="13" fill="#566C71">clean rows across 7 tables</text>
+<text x="618" y="320" class="s" font-size="13" fill="#18363C">Deduplicated with <tspan class="m" font-size="12">ROW_NUMBER()</tspan></text>
+<text x="618" y="338" class="s" font-size="12" fill="#566C71">160 duplicate cashier syncs removed</text>
+<text x="618" y="364" class="s" font-size="13" fill="#18363C">Dates parsed with <tspan class="m" font-size="12">TRY_CONVERT</tspan></text>
+<text x="618" y="388" class="s" font-size="13" fill="#18363C">Phones normalized to <tspan class="m" font-size="12">+62</tspan></text>
+<text x="618" y="424" class="s" font-size="12" fill="#566C71">Dual-stream procedures send</text>
+<text x="618" y="441" class="s" font-size="12" fill="#566C71">failed rows to quarantine</text>
+<line x1="990" y1="340" x2="978" y2="316" stroke="#566C71" stroke-width="1"/>
+<line x1="1140" y1="340" x2="1170" y2="284" stroke="#566C71" stroke-width="1"/>
+<line x1="990" y1="374" x2="978" y2="404" stroke="#566C71" stroke-width="1"/>
+<line x1="1140" y1="374" x2="1170" y2="404" stroke="#566C71" stroke-width="1"/>
+<rect x="990" y="330" width="150" height="54" fill="#E4E7E1" stroke="#18363C" stroke-width="1.4"/>
+<text x="1065.0" y="353" class="m" font-size="13" fill="#18363C" text-anchor="middle">fact_pos_sales</text>
+<text x="1065.0" y="372" class="s" font-size="12" fill="#566C71" text-anchor="middle">18,618 sales items</text>
+<text x="918" y="252" class="m" font-size="13" fill="#18363C">dim_customer</text>
+<text x="918" y="270" class="s" font-size="12" fill="#566C71">1,616 rows, SCD Type 2</text>
+<text x="918" y="287" class="s" font-size="12" fill="#566C71">198 relocations via LEAD()</text>
+<text x="918" y="304" class="s" font-size="12" fill="#566C71">unknown member −1</text>
+<text x="1200" y="252" class="m" font-size="13" fill="#18363C" text-anchor="end">dim_store</text>
+<text x="1200" y="270" class="s" font-size="12" fill="#566C71" text-anchor="end">20 stores</text>
+<text x="918" y="424" class="m" font-size="13" fill="#18363C">dim_date</text>
+<text x="918" y="441" class="s" font-size="12" fill="#566C71">730 days, recursive CTE,</text>
+<text x="918" y="458" class="s" font-size="12" fill="#566C71">with holidays</text>
+<text x="1200" y="424" class="m" font-size="13" fill="#18363C" text-anchor="end">dim_product</text>
+<text x="1200" y="441" class="s" font-size="12" fill="#566C71" text-anchor="end">35 SKUs</text>
+<text x="918" y="494" class="s" font-size="13" fill="#18363C">Rp 827M net revenue</text>
+<text x="918" y="512" class="s" font-size="13" fill="#18363C">Rp 162.4M gross profit</text>
+<text x="918" y="530" class="s" font-size="12" fill="#566C71">Point-in-time SCD2 lookup, −1 fallback,</text>
+<text x="918" y="547" class="s" font-size="12" fill="#566C71">non-clustered indexes</text>
+<line x1="604" y1="156" x2="604" y2="558" stroke="#18363C" stroke-width="1.2"/>
+<line x1="604" y1="558" x2="617" y2="558" stroke="#18363C" stroke-width="1.2" marker-end="url(#ar)"/>
+<text x="618" y="514" class="m" font-size="12" fill="#566C71">806 failed rows</text>
+<rect x="612" y="522" width="272" height="326" rx="8" fill="#D0D6CF"/>
+<rect x="618" y="528" width="260" height="314" rx="4" fill="#0F2930"/>
+<text x="634" y="552" class="m" font-size="11.5" fill="#6F9A9F">silver_quarantine</text>
+<text x="634" y="600" class="s" font-size="40" fill="#A6D6D6" letter-spacing="-1">806</text>
+<text x="720" y="584" class="s" font-size="12" fill="#A6D6D6">rows held with</text>
+<text x="720" y="600" class="s" font-size="12" fill="#A6D6D6">error codes, never</text>
+<text x="720" y="616" class="s" font-size="12" fill="#A6D6D6">silently dropped</text>
+<line x1="634" y1="634" x2="862" y2="634" stroke="#2A4A51"/>
+<text x="660" y="658" class="m" font-size="12.5" fill="#A6D6D6" text-anchor="end">83</text>
+<text x="672" y="658" class="m" font-size="12.5" fill="#A6D6D6">customers</text>
+<text x="672" y="676" class="m" font-size="11" fill="#6F9A9F">ERR_NIK_INVALID</text>
+<text x="672" y="691" class="m" font-size="11" fill="#6F9A9F">ERR_BIRTH_DATE_INVALID</text>
+<text x="660" y="720" class="m" font-size="12.5" fill="#A6D6D6" text-anchor="end">92</text>
+<text x="672" y="720" class="m" font-size="12.5" fill="#A6D6D6">transactions</text>
+<text x="672" y="738" class="m" font-size="11" fill="#6F9A9F">ERR_INVALID_DATE_FORMAT</text>
+<text x="660" y="767" class="m" font-size="12.5" fill="#A6D6D6" text-anchor="end">631</text>
+<text x="672" y="767" class="m" font-size="12.5" fill="#A6D6D6">line items</text>
+<text x="672" y="785" class="m" font-size="11" fill="#6F9A9F">ERR_QTY_NON_POSITIVE</text>
+<text x="672" y="800" class="m" font-size="11" fill="#6F9A9F">ERR_PRICE_ZERO_OR_NEGATIVE</text>
+<text x="672" y="815" class="m" font-size="11" fill="#6F9A9F">ERR_ORPHAN_SKU</text>
+<text x="58" y="600" class="s" font-size="16" fill="#18363C">Every bronze row is accounted for</text>
+<text x="106" y="656" class="s" font-size="32" fill="#18363C" text-anchor="middle" letter-spacing="-0.5">30,905</text>
+<text x="188" y="656" class="s" font-size="32" fill="#18363C" text-anchor="middle" letter-spacing="-0.5">=</text>
+<text x="270" y="656" class="s" font-size="32" fill="#18363C" text-anchor="middle" letter-spacing="-0.5">29,939</text>
+<text x="354" y="656" class="s" font-size="32" fill="#18363C" text-anchor="middle" letter-spacing="-0.5">+</text>
+<text x="414" y="656" class="s" font-size="32" fill="#18363C" text-anchor="middle" letter-spacing="-0.5">806</text>
+<text x="474" y="656" class="s" font-size="32" fill="#18363C" text-anchor="middle" letter-spacing="-0.5">+</text>
+<text x="532" y="656" class="s" font-size="32" fill="#18363C" text-anchor="middle" letter-spacing="-0.5">160</text>
+<text x="106" y="678" class="s" font-size="12" fill="#566C71" text-anchor="middle">bronze</text>
+<text x="270" y="678" class="s" font-size="12" fill="#566C71" text-anchor="middle">silver</text>
+<text x="414" y="678" class="s" font-size="12" fill="#566C71" text-anchor="middle">quarantine</text>
+<text x="532" y="678" class="s" font-size="12" fill="#566C71" text-anchor="middle">duplicates</text>
+<line x1="58" y1="704" x2="560" y2="704" stroke="#BFC7C0"/>
+<rect x="58" y="726" width="9" height="9" fill="#18363C"/>
+<rect x="71" y="726" width="9" height="9" fill="#18363C"/>
+<rect x="84" y="726" width="9" height="9" fill="#18363C"/>
+<rect x="97" y="726" width="9" height="9" fill="#18363C"/>
+<rect x="110" y="726" width="9" height="9" fill="#18363C"/>
+<rect x="123" y="726" width="9" height="9" fill="#18363C"/>
+<text x="150" y="735" class="s" font-size="13" fill="#18363C">pytest reconciliation: 6 of 6 assertions passed in 0.93 s</text>
+<text x="58" y="758" class="s" font-size="12" fill="#566C71">Verifies row accounting across all layers and gold integrity.</text>
+<text x="918" y="600" class="s" font-size="16" fill="#18363C">Serving</text>
+<text x="918" y="619" class="m" font-size="12" fill="#566C71">4 executive SQL views</text>
+<text x="918" y="652" class="m" font-size="12.5" fill="#18363C">v_monthly_revenue_growth</text>
+<text x="1200" y="652" class="s" font-size="12" fill="#566C71" text-anchor="end">LAG</text>
+<text x="918" y="674" class="m" font-size="12.5" fill="#18363C">v_pareto_product_analysis</text>
+<text x="1200" y="674" class="s" font-size="12" fill="#566C71" text-anchor="end">80/20</text>
+<text x="918" y="696" class="m" font-size="12.5" fill="#18363C">v_regional_store_performance</text>
+<text x="918" y="718" class="m" font-size="12.5" fill="#18363C">v_holiday_vs_weekday_sales</text>
+<line x1="908" y1="578" x2="908" y2="722" stroke="#BFC7C0"/>
+<rect x="40" y="882" width="1160" height="96" rx="4" fill="#DADFD8"/>
+<text x="62" y="918" class="s" font-size="18" fill="#18363C">Control plane</text>
+<text x="62" y="939" class="s" font-size="12" fill="#566C71">etl schema, under every layer</text>
+<text x="300" y="918" class="m" font-size="13" fill="#18363C">$ python -m pipeline.runner --layer all</text>
+<rect class="tk t0" x="300" y="934" width="9" height="9" />
+<rect class="tk t1" x="314" y="934" width="9" height="9" />
+<rect class="tk t2" x="328" y="934" width="9" height="9" />
+<rect class="tk t3" x="342" y="934" width="9" height="9" />
+<rect class="tk t4" x="356" y="934" width="9" height="9" />
+<rect class="tk t5" x="370" y="934" width="9" height="9" />
+<rect class="tk t6" x="384" y="934" width="9" height="9" />
+<rect class="tk t7" x="398" y="934" width="9" height="9" />
+<rect class="tk t8" x="412" y="934" width="9" height="9" />
+<rect class="tk t9" x="426" y="934" width="9" height="9" />
+<rect class="tk t10" x="440" y="934" width="9" height="9" />
+<rect class="tk t11" x="454" y="934" width="9" height="9" />
+<rect class="tk t12" x="468" y="934" width="9" height="9" />
+<rect class="tk t13" x="482" y="934" width="9" height="9" />
+<rect class="tk t14" x="496" y="934" width="9" height="9" />
+<rect class="tk t15" x="510" y="934" width="9" height="9" />
+<rect class="tk t16" x="524" y="934" width="9" height="9" />
+<rect class="tk t17" x="538" y="934" width="9" height="9" />
+<rect class="tk t18" x="552" y="934" width="9" height="9" />
+<text x="574" y="943" class="s" font-size="13" fill="#18363C">19 steps in ~4 s</text>
+<text x="700" y="918" class="m" font-size="13" fill="#18363C">etl.pipeline_run</text>
+<text x="700" y="939" class="m" font-size="11.5" fill="#566C71">batch_id, rows_read, rows_written,</text>
+<text x="700" y="956" class="m" font-size="11.5" fill="#566C71">rows_quarantined, TRY/CATCH status</text>
+<text x="990" y="918" class="m" font-size="13" fill="#18363C">etl.dq_rules_catalog</text>
+<text x="990" y="939" class="s" font-size="12" fill="#566C71">data quality rules</text>
+<rect class="pk" x="-3" y="-3" width="6" height="6" fill="#18363C" opacity="0"><animateMotion path="M44 152 H1194" dur="7s" begin="0s" repeatCount="indefinite" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.9;1" dur="7s" begin="0s" repeatCount="indefinite"/></rect>
+<rect class="pk" x="-3" y="-3" width="6" height="6" fill="#18363C" opacity="0"><animateMotion path="M44 152 H1194" dur="7s" begin="2.6s" repeatCount="indefinite" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.9;1" dur="7s" begin="2.6s" repeatCount="indefinite"/></rect>
+<rect class="pk" x="-3" y="-3" width="6" height="6" fill="#18363C" opacity="0"><animateMotion path="M44 152 H604 V558 H614" dur="5s" begin="4.4s" repeatCount="indefinite" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.9;1" dur="5s" begin="4.4s" repeatCount="indefinite"/></rect>
+<rect class="pk" x="-3" y="-3" width="6" height="6" fill="#18363C" opacity="0"><animateMotion path="M44 152 H1194" dur="7s" begin="5.1s" repeatCount="indefinite" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.9;1" dur="7s" begin="5.1s" repeatCount="indefinite"/></rect>
+</svg>
