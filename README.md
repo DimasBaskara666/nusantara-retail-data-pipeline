@@ -248,4 +248,4 @@ pytest -v
 ## 7. Author & Contact
 * **Lead Engineer:** Dimas Bratakusumah, S.Kom (Informatics, Institut Teknologi Nasional Bandung)
 * **Specialization:** Data Engineering, Database Systems, T-SQL, Python
-* **Links:** [GitHub](https://github.com/DimasBaskara666) | [LinkedIn](https://www.linkedin.com/in/dimas-bratakusumah-1b480936a/) | [Portfolio](https://dimasbratakusumah.vercel.app/)
+* **Links:** [GitHub](https://github.com/DimasBaskara666) | [LinkedIn](https://www.linkedin.com/in/dimas-bratakusumah/) | [Portfolio](https://dimasbratakusumah.vercel.app/)
